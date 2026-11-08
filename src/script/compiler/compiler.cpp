@@ -16,6 +16,7 @@
 //
 #include "script/compiler/compiler.h"
 
+#include "api/extension_db.h"
 #include "common/dictionary_utils.h"
 #include "common/error_list.h"
 #include "core/godot/config/project_settings_cache.h"
@@ -32,6 +33,7 @@
 #include "script/script_server.h"
 #include "script/utility_functions.h"
 
+#include <godot_cpp/classes/class_db_singleton.hpp>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/engine_debugger.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
@@ -71,20 +73,19 @@ static bool is_exact_type(const PropertyInfo &p_par_type, const OScriptDataType 
 }
 
 #ifdef ALLOW_VALIDATED_METHOD_CALL
-static bool can_use_validate_call(const MethodBind *p_method, const Vector<OScriptCodeGenerator::Address> &p_arguments) {
+static bool can_use_validate_call(const ClassMethodInfo* p_method, const Vector<OScriptCodeGenerator::Address>& p_arguments) {
     ERR_FAIL_NULL_V_MSG(p_method, false, "Cannot use validated method call, method lookup failed");
 
-    if (p_method->is_vararg()) {
+    const MethodInfo& info = p_method->method;
+    if (info.flags & METHOD_FLAG_VARARG) {
         // Validated call won't work with vararg methods.
         return false;
     }
-    if (p_method->get_argument_count() != p_arguments.size()) {
+    if (info.arguments.size() != p_arguments.size()) {
         // Validated call won't work with default arguments.
         return false;
     }
 
-    MethodInfo info;
-    GDE::ClassDB::get_method_info(p_method->get_instance_class(), p_method->get_name(), info);
     for (uint64_t i = 0; i < info.arguments.size(); i++) {
         if (!is_exact_type(info.arguments[i], p_arguments[i].type)) {
             return false;
@@ -1593,8 +1594,11 @@ OScriptCodeGenerator::Address OScriptCompiler::parse_expression(CompilerContext&
 							OScriptCodeGenerator::Address self;
 							self.mode = OScriptCodeGenerator::Address::SELF;
 						    #ifdef ALLOW_VALIDATED_METHOD_CALL
-						    MethodBind* method = ClassDB::get_method(p_context.script->native->get_name(), call->function_name);
-							if (can_use_validate_call(method, arguments)) {
+						    const ClassMethodInfo* method = ExtensionDB::get_method(p_context.script->native->get_name(), call->function_name);
+							if (!method) {
+								// Not an engine method (e.g. a class from another extension), so there is no method bind.
+								generator->write_call(result, self, call->function_name, arguments);
+							} else if (can_use_validate_call(method, arguments)) {
 								// Exact arguments, use validated call.
 								generator->write_call_method_bind_validated(result, self, method, arguments);
 							} else {
@@ -1632,18 +1636,26 @@ OScriptCodeGenerator::Address OScriptCompiler::parse_expression(CompilerContext&
 								// It's a static native method call.
 							    StringName class_name = static_cast<OScriptParser::IdentifierNode *>(subscript->base)->name;
 							    stamp_provenance();
+								const ClassMethodInfo* method = ExtensionDB::get_method(class_name, subscript->attribute->name);
+								if (!method) {
+									// No method bind (e.g. a class from another extension), so call it by name through
+									// ClassDB.class_call_static(class, method, ...), which resolves it at runtime.
+									Vector<OScriptCodeGenerator::Address> static_args;
+									static_args.push_back(p_context.add_constant(class_name));
+									static_args.push_back(p_context.add_constant(subscript->attribute->name));
+									static_args.append_array(arguments);
+									const OScriptCodeGenerator::Address class_db = p_context.add_constant(ClassDBSingleton::get_singleton());
+									generator->write_call(result, class_db, "class_call_static", static_args);
+								}
 							    #ifdef ALLOW_VALIDATED_METHOD_CALL
-								MethodBind *method = ClassDB::get_method(class_name, subscript->attribute->name);
-								if (can_use_validate_call(method, arguments)) {
+								else if (can_use_validate_call(method, arguments)) {
 									// Exact arguments, use validated call.
 									generator->write_call_native_static_validated(result, method, arguments);
-								} else {
-									// Not exact arguments, use regular static call
-									generator->write_call_native_static(result, class_name, subscript->attribute->name, arguments);
 								}
-							    #else
-							    generator->write_call_native_static(result, class_name, subscript->attribute->name, arguments);
 							    #endif
+								else {
+									generator->write_call_native_static(result, method, arguments);
+								}
 							} else {
 								OScriptCodeGenerator::Address base = parse_expression(p_context, r_error, subscript->base);
 								if (r_error) {
@@ -1661,8 +1673,8 @@ OScriptCodeGenerator::Address OScriptCompiler::parse_expression(CompilerContext&
 										class_name = base.type.native_type == StringName() ? base.type.script_type->get_instance_base_type() : base.type.native_type;
 									}
 								    #ifdef ALLOW_VALIDATED_METHOD_CALL
-									if (OScriptAnalyzer::class_exists(class_name) && ClassDB::class_has_method(class_name, call->function_name)) {
-										MethodBind *method = ClassDB::get_method(class_name, call->function_name);
+									const ClassMethodInfo* method = OScriptAnalyzer::class_exists(class_name) ? ExtensionDB::get_method(class_name, call->function_name) : nullptr;
+									if (method) {
 										if (can_use_validate_call(method, arguments)) {
 											// Exact arguments, use validated call.
 											generator->write_call_method_bind_validated(result, base, method, arguments);
@@ -1714,8 +1726,14 @@ OScriptCodeGenerator::Address OScriptCompiler::parse_expression(CompilerContext&
 			OScriptCodeGenerator::Address result = p_context.add_temporary(resolve_type(get_node->get_datatype(), p_context.script));
 
             stamp_provenance();
-			MethodBind *get_node_method = ClassDB::get_method("Node", "get_node");
-			generator->write_call_method_bind_validated(result, OScriptCodeGenerator::Address(OScriptCodeGenerator::Address::SELF), get_node_method, args);
+			// Validated method bind calls aren't usable yet (see ALLOW_VALIDATED_METHOD_CALL), so this uses the Variant
+			// method bind call, or a call by name if the bind can't be resolved.
+			const OScriptCodeGenerator::Address self(OScriptCodeGenerator::Address::SELF);
+			if (const ClassMethodInfo* get_node_method = ExtensionDB::get_method("Node", "get_node")) {
+				generator->write_call_method_bind(result, self, get_node_method, args);
+			} else {
+				generator->write_call(result, self, "get_node", args);
+			}
 
 			return result;
 		}

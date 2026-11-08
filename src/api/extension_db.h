@@ -94,6 +94,16 @@ namespace godot {
             MethodInfo method;
             int64_t hash = 0;
             String description;
+
+            // The class that declares the method.
+            StringName class_name;
+            bool has_return = false;
+
+            // The engine's method bind, resolved on first use by get_method(). This is an opaque handle that
+            // can only be called through the object_method_bind_call/ptrcall interface functions, it is not a
+            // godot-cpp MethodBind.
+            GDExtensionMethodBindPtr bind = nullptr;
+            bool bind_resolved = false;
         };
 
         struct ClassPropertyInfo {
@@ -211,7 +221,7 @@ namespace godot {
         static bool is_class_enum_bitfield(const StringName& p_class_name, const StringName& p_enum_name);
         static PackedStringArray get_class_static_function_names(const StringName& p_class_name);
         static bool get_class_method_info(const StringName& p_class_name, const StringName& p_method_name, MethodInfo& r_info, bool p_no_inheritance = false);
-        static MethodBind* get_method(const StringName& p_class_name, const StringName& p_method_name, MethodInfo* r_info = nullptr);
+        static const ClassMethodInfo* get_method(const StringName& p_class_name, const StringName& p_method_name);
 
         // Returns true if p_name matches any method, signal, integer constant, enum, or property
         // declared anywhere in p_class_name's native inheritance chain. Method/signal/constant/enum

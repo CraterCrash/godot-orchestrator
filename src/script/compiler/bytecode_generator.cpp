@@ -19,7 +19,6 @@
 #include "api/extension_db.h"
 #include "common/method_utils.h"
 #include "core/godot/gdextension_compat.h"
-#include "core/godot/method_bind.h"
 #include "core/godot/variant/variant.h"
 #include "script/language.h"
 #include "script/script.h"
@@ -251,7 +250,7 @@ int OScriptBytecodeGenerator::get_builtin_method_pos(GDExtensionPtrBuiltInMethod
     return pos;
 }
 
-int OScriptBytecodeGenerator::get_method_bind_pos(MethodBind* p_method) {
+int OScriptBytecodeGenerator::get_method_bind_pos(const ClassMethodInfo* p_method) {
     if (method_bind_map.has(p_method)) {
         return method_bind_map[p_method];
     }
@@ -380,7 +379,7 @@ void OScriptBytecodeGenerator::append(GDExtensionPtrBuiltInMethod p_method) {
     opcodes.push_back(get_builtin_method_pos(p_method));
 }
 
-void OScriptBytecodeGenerator::append(MethodBind* p_method) {
+void OScriptBytecodeGenerator::append(const ClassMethodInfo* p_method) {
     opcodes.push_back(get_method_bind_pos(p_method));
 }
 
@@ -807,7 +806,7 @@ OScriptCompiledFunction* OScriptBytecodeGenerator::write_end() {
 		function->methods.resize(method_bind_map.size());
 		function->methods_ptr = function->methods.ptrw();
 		function->methods_count = method_bind_map.size();
-		for (const KeyValue<MethodBind *, int>& E : method_bind_map) {
+		for (const KeyValue<const ClassMethodInfo*, int>& E : method_bind_map) {
 			function->methods.write[E.value] = E.key;
 		}
 	} else {
@@ -1800,8 +1799,9 @@ void OScriptBytecodeGenerator::write_call_builtin_type_static(const Address& p_t
     return write_call_builtin_type(p_target, Address(), p_type, p_method, true, p_arguments);
 }
 
-void OScriptBytecodeGenerator::write_call_native_static(const Address& p_target, const StringName& p_class, const StringName& p_method, const Vector<Address>& p_arguments) {
-    MethodBind* method = ExtensionDB::get_method(p_class, p_method);
+void OScriptBytecodeGenerator::write_call_native_static(const Address& p_target, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) {
+    // The compiler falls back to a call by name when there's no method bind, a null entry would crash the VM.
+    ERR_FAIL_NULL_MSG(p_method, "Compiler bug: native static call without a method bind.");
 
     // Perform regular call.
     append_opcode_and_argcount(OScriptCompiledFunction::OPCODE_CALL_NATIVE_STATIC, p_arguments.size() + 1);
@@ -1811,19 +1811,15 @@ void OScriptBytecodeGenerator::write_call_native_static(const Address& p_target,
 
     CallTarget ct = get_call_target(p_target);
     append(ct.target);
-    append(method);
+    append(p_method);
     append(p_arguments.size());
     ct.cleanup();
 }
 
-void OScriptBytecodeGenerator::write_call_native_static_validated(const Address& p_target, MethodBind* p_method, const Vector<Address>& p_arguments) {
-    Variant::Type return_type = Variant::NIL;
-    bool has_return = p_method->has_return();
-
-    if (has_return) {
-        PropertyInfo return_info = GDE::MethodBind::get_return_info(p_method);
-        return_type = return_info.type;
-    }
+void OScriptBytecodeGenerator::write_call_native_static_validated(const Address& p_target, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) {
+    ERR_FAIL_NULL_MSG(p_method, "Compiler bug: validated native static call without a method bind.");
+    const bool has_return = p_method->has_return;
+    const Variant::Type return_type = has_return ? p_method->method.return_val.type : Variant::NIL;
 
     CallTarget ct = get_call_target(p_target, return_type);
 
@@ -1834,7 +1830,7 @@ void OScriptBytecodeGenerator::write_call_native_static_validated(const Address&
         }
     }
 
-    OScriptCompiledFunction::Opcode code = p_method->has_return()
+    OScriptCompiledFunction::Opcode code = has_return
         ? OScriptCompiledFunction::OPCODE_CALL_NATIVE_STATIC_VALIDATED_RETURN
         : OScriptCompiledFunction::OPCODE_CALL_NATIVE_STATIC_VALIDATED_NO_RETURN;
     append_opcode_and_argcount(code, 1 + p_arguments.size());
@@ -1848,7 +1844,8 @@ void OScriptBytecodeGenerator::write_call_native_static_validated(const Address&
     ct.cleanup();
 }
 
-void OScriptBytecodeGenerator::write_call_method_bind(const Address& p_target, const Address& p_base, MethodBind* p_method, const Vector<Address>& p_arguments) {
+void OScriptBytecodeGenerator::write_call_method_bind(const Address& p_target, const Address& p_base, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) {
+    ERR_FAIL_NULL_MSG(p_method, "Compiler bug: method bind call without a method bind.");
     append_opcode_and_argcount(p_target.mode == Address::NIL ? OScriptCompiledFunction::OPCODE_CALL_METHOD_BIND : OScriptCompiledFunction::OPCODE_CALL_METHOD_BIND_RET, 2 + p_arguments.size());
 
     for (int i = 0; i < p_arguments.size(); i++) {
@@ -1863,14 +1860,10 @@ void OScriptBytecodeGenerator::write_call_method_bind(const Address& p_target, c
     ct.cleanup();
 }
 
-void OScriptBytecodeGenerator::write_call_method_bind_validated(const Address& p_target, const Address& p_base, MethodBind* p_method, const Vector<Address>& p_arguments) {
-    Variant::Type return_type = Variant::NIL;
-    bool has_return = p_method->has_return();
-
-    if (has_return) {
-        PropertyInfo return_info = GDE::MethodBind::get_return_info(p_method);
-        return_type = return_info.type;
-    }
+void OScriptBytecodeGenerator::write_call_method_bind_validated(const Address& p_target, const Address& p_base, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) {
+    ERR_FAIL_NULL_MSG(p_method, "Compiler bug: validated method bind call without a method bind.");
+    const bool has_return = p_method->has_return;
+    const Variant::Type return_type = has_return ? p_method->method.return_val.type : Variant::NIL;
 
     CallTarget ct = get_call_target(p_target, return_type);
 
@@ -1881,7 +1874,7 @@ void OScriptBytecodeGenerator::write_call_method_bind_validated(const Address& p
         }
     }
 
-    OScriptCompiledFunction::Opcode code = p_method->has_return()
+    OScriptCompiledFunction::Opcode code = has_return
         ? OScriptCompiledFunction::OPCODE_CALL_METHOD_BIND_VALIDATED_RETURN
         : OScriptCompiledFunction::OPCODE_CALL_METHOD_BIND_VALIDATED_NO_RETURN;
 

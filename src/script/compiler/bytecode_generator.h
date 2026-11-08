@@ -115,7 +115,7 @@ class OScriptBytecodeGenerator : public OScriptCodeGenerator {
     RBMap<OScriptUtilityFunctions::FunctionPtr, int> os_functions_map;
     RBMap<GDExtensionPtrConstructor, int> constructors_map;
     RBMap<GDExtensionPtrBuiltInMethod, int> built_in_methods_map;
-    RBMap<MethodBind*, int> method_bind_map;
+    RBMap<const ClassMethodInfo*, int> method_bind_map;
     RBMap<OScriptCompiledFunction*, int> lambdas_map;
 
     #ifdef DEBUG_ENABLED
@@ -177,7 +177,7 @@ class OScriptBytecodeGenerator : public OScriptCodeGenerator {
     int get_os_utility_pos(OScriptUtilityFunctions::FunctionPtr p_function);
     int get_constructor_pos(GDExtensionPtrConstructor p_constructor);
     int get_builtin_method_pos(GDExtensionPtrBuiltInMethod p_method);
-    int get_method_bind_pos(MethodBind* p_method);
+    int get_method_bind_pos(const ClassMethodInfo* p_method);
     int get_lambda_function_pos(OScriptCompiledFunction* p_function);
 
     CallTarget get_call_target(const Address& p_target, Variant::Type p_type = Variant::NIL);
@@ -200,7 +200,7 @@ class OScriptBytecodeGenerator : public OScriptCodeGenerator {
     void append(OScriptUtilityFunctions::FunctionPtr p_function);
     void append(GDExtensionPtrConstructor p_constructor);
     void append(GDExtensionPtrBuiltInMethod p_method);
-    void append(MethodBind* p_method);
+    void append(const ClassMethodInfo* p_method);
     void append(OScriptCompiledFunction* p_lambda);
 
     void patch_jump(int p_address);
@@ -269,10 +269,10 @@ public:
     void write_call_builtin_type(const Address& p_target, const Address& p_base, Variant::Type p_type, const StringName& p_method, bool p_is_static, const Vector<Address>& p_arguments) override;
     void write_call_builtin_type(const Address& p_target, const Address& p_base, Variant::Type p_type, const StringName& p_method, const Vector<Address>& p_arguments) override;
     void write_call_builtin_type_static(const Address& p_target, Variant::Type p_type, const StringName& p_method, const Vector<Address>& p_arguments) override;
-    void write_call_native_static(const Address& p_target, const StringName& p_class, const StringName& p_method, const Vector<Address>& p_arguments) override;
-    void write_call_native_static_validated(const Address& p_target, MethodBind* p_method, const Vector<Address>& p_arguments) override;
-    void write_call_method_bind(const Address& p_target, const Address& p_base, MethodBind* p_method, const Vector<Address>& p_arguments) override;
-    void write_call_method_bind_validated(const Address& p_target, const Address& p_base, MethodBind* p_method, const Vector<Address>& p_arguments) override;
+    void write_call_native_static(const Address& p_target, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) override;
+    void write_call_native_static_validated(const Address& p_target, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) override;
+    void write_call_method_bind(const Address& p_target, const Address& p_base, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) override;
+    void write_call_method_bind_validated(const Address& p_target, const Address& p_base, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) override;
     void write_call_self(const Address& p_target, const StringName& p_function_name, const Vector<Address>& p_arguments) override;
     void write_call_self_async(const Address& p_target, const StringName& p_function_name, const Vector<Address>& p_arguments) override;
     void write_call_script_function(const Address& p_target, const Address& p_base, const StringName& p_function_name, const Vector<Address>& p_arguments) override;

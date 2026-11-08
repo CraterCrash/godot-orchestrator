@@ -523,9 +523,11 @@ void ExtensionDB::_load_classes(const Dictionary& p_data) {
             const Dictionary& method_data = methods[j];
 
             ClassMethodInfo cmi;
+            cmi.class_name = ci.name;
             cmi.method.name = method_data["name"];
             cmi.method.flags = _resolve_method_flags(method_data);
             cmi.method.return_val = _resolve_method_return(method_data);
+            cmi.has_return = method_data.has("return_value");
             cmi.hash = method_data["hash"];
             cmi.description = method_data.get("description", "");
 
@@ -787,20 +789,17 @@ bool ExtensionDB::get_class_method_info(const StringName& p_class_name, const St
     return false;
 }
 
-MethodBind* ExtensionDB::get_method(const StringName& p_class_name, const StringName& p_method_name, MethodInfo* r_info) {
-    const ClassInfo* clazz = _singleton->classes.getptr(p_class_name);
+const ClassMethodInfo* ExtensionDB::get_method(const StringName& p_class_name, const StringName& p_method_name) {
+    ClassInfo* clazz = _singleton->classes.getptr(p_class_name);
     while (clazz) {
-        const ClassMethodInfo* method = clazz->methods.getptr(p_method_name);
+        ClassMethodInfo* method = clazz->methods.getptr(p_method_name);
         if (method) {
-            if (r_info) {
-                // The MethodBind does not populate the static attribute correctly when fetched over
-                // the Godot/GDExtension boundary, so if a MethodInfo is supplied, we can pass that
-                // information back to the caller, if needed.
-                *r_info = method->method;
+            if (!method->bind_resolved) {
+                method->bind = GDE_INTERFACE(classdb_get_method_bind)(
+                    clazz->name._native_ptr(), p_method_name._native_ptr(), method->hash);
+                method->bind_resolved = true;
             }
-            return const_cast<MethodBind*>(static_cast<const MethodBind*>(
-                GDE_INTERFACE(classdb_get_method_bind)(
-                    p_class_name._native_ptr(), p_method_name._native_ptr(), method->hash)));
+            return method->bind ? method : nullptr;
         }
         clazz = clazz->parent;
     }

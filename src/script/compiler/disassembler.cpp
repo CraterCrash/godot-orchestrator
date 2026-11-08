@@ -14,6 +14,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
+#include "api/extension_db.h"
 #include "core/godot/variant/variant.h"
 #include "script/compiler/compiled_function.h"
 #include "script/script.h"
@@ -707,7 +708,7 @@ void OScriptCompiledFunction::disassemble(const Vector<String>& p_code_lines, Ve
 					text += "call-method_bind ";
 				}
 
-				MethodBind* method = methods_ptr[code_ptr[ip + 2 + instr_var_args]];
+				const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2 + instr_var_args]];
 
 				int argc = code_ptr[ip + 1 + instr_var_args];
 				if (ret) {
@@ -715,7 +716,7 @@ void OScriptCompiledFunction::disassemble(const Vector<String>& p_code_lines, Ve
 				}
 
 				text += DADDR(1 + argc) + ".";
-				text += method->get_name();
+				text += method->method.name;
 				text += "(";
 
 				for (int i = 0; i < argc; i++) {
@@ -753,15 +754,15 @@ void OScriptCompiledFunction::disassemble(const Vector<String>& p_code_lines, Ve
 			} break;
 			case OPCODE_CALL_NATIVE_STATIC: {
 				int instr_var_args = code_ptr[++ip];
-				MethodBind* method = methods_ptr[code_ptr[ip + 1 + instr_var_args]];
+				const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 1 + instr_var_args]];
 				int argc = code_ptr[ip + 2 + instr_var_args];
 
 				text += "call native method static ";
 				text += DADDR(1 + argc);
 				text += " = ";
-				text += method->get_instance_class();
+				text += method->class_name;
 				text += ".";
-				text += method->get_name();
+				text += method->method.name;
 				text += "(";
 
 				for (int i = 0; i < argc; i++) {
@@ -778,12 +779,12 @@ void OScriptCompiledFunction::disassemble(const Vector<String>& p_code_lines, Ve
 			case OPCODE_CALL_NATIVE_STATIC_VALIDATED_RETURN: {
 				int instr_var_args = code_ptr[++ip];
 				text += "call native static method validated (return) ";
-				MethodBind* method = methods_ptr[code_ptr[ip + 2 + instr_var_args]];
+				const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2 + instr_var_args]];
 				int argc = code_ptr[ip + 1 + instr_var_args];
 				text += DADDR(1 + argc) + " = ";
-				text += method->get_instance_class();
+				text += method->class_name;
 				text += ".";
-				text += method->get_name();
+				text += method->method.name;
 				text += "(";
 				for (int i = 0; i < argc; i++) {
 					if (i > 0) {
@@ -800,13 +801,13 @@ void OScriptCompiledFunction::disassemble(const Vector<String>& p_code_lines, Ve
 
 				text += "call native static method validated (no return) ";
 
-				MethodBind* method = methods_ptr[code_ptr[ip + 2 + instr_var_args]];
+				const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2 + instr_var_args]];
 
 				int argc = code_ptr[ip + 1 + instr_var_args];
 
-				text += method->get_instance_class();
+				text += method->class_name;
 				text += ".";
-				text += method->get_name();
+				text += method->method.name;
 				text += "(";
 
 				for (int i = 0; i < argc; i++) {
@@ -823,11 +824,11 @@ void OScriptCompiledFunction::disassemble(const Vector<String>& p_code_lines, Ve
 			case OPCODE_CALL_METHOD_BIND_VALIDATED_RETURN: {
 				int instr_var_args = code_ptr[++ip];
 				text += "call method-bind validated (return) ";
-				MethodBind* method = methods_ptr[code_ptr[ip + 2 + instr_var_args]];
+				const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2 + instr_var_args]];
 				int argc = code_ptr[ip + 1 + instr_var_args];
 				text += DADDR(2 + argc) + " = ";
 				text += DADDR(1 + argc) + ".";
-				text += method->get_name();
+				text += method->method.name;
 				text += "(";
 				for (int i = 0; i < argc; i++) {
 					if (i > 0) {
@@ -844,12 +845,12 @@ void OScriptCompiledFunction::disassemble(const Vector<String>& p_code_lines, Ve
 
 				text += "call method-bind validated (no return) ";
 
-				MethodBind* method = methods_ptr[code_ptr[ip + 2 + instr_var_args]];
+				const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2 + instr_var_args]];
 
 				int argc = code_ptr[ip + 1 + instr_var_args];
 
 				text += DADDR(1 + argc) + ".";
-				text += method->get_name();
+				text += method->method.name;
 				text += "(";
 
 				for (int i = 0; i < argc; i++) {

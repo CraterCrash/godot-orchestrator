@@ -14,6 +14,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
+#include "api/extension_db.h"
 #include "common/method_utils.h"
 #include "common/string_utils.h"
 #include "core/godot/core_string_names.h"
@@ -514,8 +515,8 @@ void (*type_init_function_table[])(Variant*) = {
 #define OP_GET_BASIS get_basis
 #define OP_GET_RID get_rid
 
-#define METHOD_CALL_ON_NULL_VALUE_ERROR(method_pointer) "Cannot call method '" + (method_pointer)->get_name() + "' on a null value."
-#define METHOD_CALL_ON_FREED_INSTANCE_ERROR(method_pointer) "Cannot call method '" + (method_pointer)->get_name() + "' on a previously freed instance."
+#define METHOD_CALL_ON_NULL_VALUE_ERROR(method_pointer) "Cannot call method '" + String((method_pointer)->method.name) + "' on a null value."
+#define METHOD_CALL_ON_FREED_INSTANCE_ERROR(method_pointer) "Cannot call method '" + String((method_pointer)->method.name) + "' on a previously freed instance."
 
 // On the Engine side, it's possible when calling Variant::callp, that this ends up calling the
 // GDScript::callp virtual override; however, because ScriptExtension has no such contract and
@@ -2100,7 +2101,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 				const int argc = code_ptr[ip + 1];
 				OSCRIPT_ERR_BREAK(argc < 0);
 				OSCRIPT_ERR_BREAK(code_ptr[ip + 2] < 0 || code_ptr[ip + 2] >= methods_count);
-				MethodBind *method = methods_ptr[code_ptr[ip + 2]];
+				const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2]];
 
 				GET_INSTRUCTION_ARG(base, argc);
 
@@ -2127,25 +2128,25 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 				}
                 #endif
 
+				// Engine method binds are opaque to GDExtension, they can only be called through the interface.
 				Variant temp_ret;
                 GDExtensionCallError err;
+				GDE_INTERFACE(object_method_bind_call)(
+					method->bind, base_obj->_owner, reinterpret_cast<const GDExtensionConstVariantPtr*>(argptrs), argc, &temp_ret, &err);
 				if (call_ret) {
 					GET_INSTRUCTION_ARG(ret, argc + 1);
-					temp_ret = method->call(base_obj, (const GDExtensionConstVariantPtr*)argptrs, argc, err);
 					*ret = temp_ret;
-				} else {
-					temp_ret = method->call(base_obj, (const GDExtensionConstVariantPtr*)argptrs, argc, err);
 				}
 
                 #ifdef DEBUG_ENABLED
 				if (OScriptLanguage::get_singleton()->profiling && OScriptLanguage::get_singleton()->profile_native_calls) {
 					uint64_t t_taken = Time::get_singleton()->get_ticks_usec() - call_time;
-					_profile_native_call(t_taken, method->get_name(), method->get_instance_class());
+					_profile_native_call(t_taken, method->method.name, method->class_name);
 					function_call_time += t_taken;
 				}
 
 				if (err.error != GDEXTENSION_CALL_OK) {
-					String methodstr = method->get_name();
+					String methodstr = method->method.name;
 					String basestr = _get_var_type(base);
 
 					if (methodstr == "call") {
@@ -2225,7 +2226,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 ip += instr_arg_count;
 
                 OSCRIPT_ERR_BREAK(code_ptr[ip + 1] < 0 || code_ptr[ip + 1] >= methods_count);
-                MethodBind *method = methods_ptr[code_ptr[ip + 1]];
+                const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 1]];
 
                 int argc = code_ptr[ip + 2];
                 OSCRIPT_ERR_BREAK(argc < 0);
@@ -2241,24 +2242,24 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 }
                 #endif
 
-                // The MethodBind needs to be used via the GDE interface, not via "method->call".
+                // Engine method binds are opaque to GDExtension, they can only be called through the interface.
                 GDExtensionCallError err;
                 Variant tmp;
                 GDE_INTERFACE(object_method_bind_call)(
-                    method, nullptr, reinterpret_cast<const GDExtensionConstVariantPtr*>(argptrs), argc, &tmp, &err);
+                    method->bind, nullptr, reinterpret_cast<const GDExtensionConstVariantPtr*>(argptrs), argc, &tmp, &err);
 
                 *ret = tmp;
 
                 #ifdef DEBUG_ENABLED
                 if (OScriptLanguage::get_singleton()->profiling && OScriptLanguage::get_singleton()->profile_native_calls) {
                     uint64_t t_taken = Time::get_singleton()->get_ticks_usec() - call_time;
-                    _profile_native_call(t_taken, method->get_name(), method->get_instance_class());
+                    _profile_native_call(t_taken, method->method.name, method->class_name);
                     function_call_time += t_taken;
                 }
                 #endif
 
                 if (err.error != GDEXTENSION_CALL_OK) {
-                    error_text = get_call_error("static function '" + String(method->get_name()) + "' in type '" + String(method->get_instance_class()) + "'", argptrs, argc, *ret, err);
+                    error_text = get_call_error("static function '" + String(method->method.name) + "' in type '" + String(method->class_name) + "'", argptrs, argc, *ret, err);
                     OPCODE_BREAK;
                 }
 
@@ -2276,7 +2277,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 OSCRIPT_ERR_BREAK(argc < 0);
 
                 OSCRIPT_ERR_BREAK(code_ptr[ip + 2] < 0 || code_ptr[ip + 2] >= methods_count);
-                MethodBind *method = methods_ptr[code_ptr[ip + 2]];
+                const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2]];
 
                 Variant **argptrs = instruction_args;
 
@@ -2288,12 +2289,14 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 #endif
 
                 GET_INSTRUCTION_ARG(ret, argc);
-                method->ptrcall(nullptr, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), ret);
+                // Not emitted while ALLOW_VALIDATED_METHOD_CALL is off. GDExtension's ptrcall takes pointers to the raw
+                // values rather than Variants, so the arguments still need converting before that can be enabled.
+                GDE_INTERFACE(object_method_bind_ptrcall)(method->bind, nullptr, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), ret);
 
                 #ifdef DEBUG_ENABLED
                 if (OScriptLanguage::get_singleton()->profiling && OScriptLanguage::get_singleton()->profile_native_calls) {
                     uint64_t t_taken = Time::get_singleton()->get_ticks_usec() - call_time;
-                    _profile_native_call(t_taken, method->get_name(), method->get_instance_class());
+                    _profile_native_call(t_taken, method->method.name, method->class_name);
                     function_call_time += t_taken;
                 }
                 #endif
@@ -2312,7 +2315,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 OSCRIPT_ERR_BREAK(argc < 0);
 
                 OSCRIPT_ERR_BREAK(code_ptr[ip + 2] < 0 || code_ptr[ip + 2] >= methods_count);
-                MethodBind *method = methods_ptr[code_ptr[ip + 2]];
+                const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2]];
 
                 Variant **argptrs = instruction_args;
                 #ifdef DEBUG_ENABLED
@@ -2325,12 +2328,14 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_INSTRUCTION_ARG(ret, argc);
                 GDE::VariantInternal::initialize(ret, Variant::NIL);
 
-                method->ptrcall(nullptr, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), nullptr);
+                // Not emitted while ALLOW_VALIDATED_METHOD_CALL is off. GDExtension's ptrcall takes pointers to the raw
+                // values rather than Variants, so the arguments still need converting before that can be enabled.
+                GDE_INTERFACE(object_method_bind_ptrcall)(method->bind, nullptr, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), nullptr);
 
                 #ifdef DEBUG_ENABLED
                 if (OScriptLanguage::get_singleton()->profiling && OScriptLanguage::get_singleton()->profile_native_calls) {
                     uint64_t t_taken = Time::get_singleton()->get_ticks_usec() - call_time;
-                    _profile_native_call(t_taken, method->get_name(), method->get_instance_class());
+                    _profile_native_call(t_taken, method->method.name, method->class_name);
                     function_call_time += t_taken;
                 }
                 #endif
@@ -2349,7 +2354,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 OSCRIPT_ERR_BREAK(argc < 0);
 
                 OSCRIPT_ERR_BREAK(code_ptr[ip + 2] < 0 || code_ptr[ip + 2] >= methods_count);
-                MethodBind *method = methods_ptr[code_ptr[ip + 2]];
+                const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2]];
 
                 GET_INSTRUCTION_ARG(base, argc);
 
@@ -2377,12 +2382,14 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 #endif
 
                 GET_INSTRUCTION_ARG(ret, argc + 1);
-                method->ptrcall(base_obj, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), ret);
+                // Not emitted while ALLOW_VALIDATED_METHOD_CALL is off. GDExtension's ptrcall takes pointers to the raw
+                // values rather than Variants, so the arguments still need converting before that can be enabled.
+                GDE_INTERFACE(object_method_bind_ptrcall)(method->bind, base_obj->_owner, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), ret);
 
                 #ifdef DEBUG_ENABLED
                 if (OScriptLanguage::get_singleton()->profiling && OScriptLanguage::get_singleton()->profile_native_calls) {
                     uint64_t t_taken = Time::get_singleton()->get_ticks_usec() - call_time;
-                    _profile_native_call(t_taken, method->get_name(), method->get_instance_class());
+                    _profile_native_call(t_taken, method->method.name, method->class_name);
                     function_call_time += t_taken;
                 }
                 #endif
@@ -2401,7 +2408,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 OSCRIPT_ERR_BREAK(argc < 0);
 
                 OSCRIPT_ERR_BREAK(code_ptr[ip + 2] < 0 || code_ptr[ip + 2] >= methods_count);
-                MethodBind *method = methods_ptr[code_ptr[ip + 2]];
+                const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2]];
 
                 GET_INSTRUCTION_ARG(base, argc);
                 #ifdef DEBUG_ENABLED
@@ -2428,12 +2435,14 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 GET_INSTRUCTION_ARG(ret, argc + 1);
                 GDE::VariantInternal::initialize(ret, Variant::NIL);
-                method->ptrcall(base_obj, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), nullptr);
+                // Not emitted while ALLOW_VALIDATED_METHOD_CALL is off. GDExtension's ptrcall takes pointers to the raw
+                // values rather than Variants, so the arguments still need converting before that can be enabled.
+                GDE_INTERFACE(object_method_bind_ptrcall)(method->bind, base_obj->_owner, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), nullptr);
 
                 #ifdef DEBUG_ENABLED
                 if (OScriptLanguage::get_singleton()->profiling && OScriptLanguage::get_singleton()->profile_native_calls) {
                     uint64_t t_taken = Time::get_singleton()->get_ticks_usec() - call_time;
-                    _profile_native_call(t_taken, method->get_name(), method->get_instance_class());
+                    _profile_native_call(t_taken, method->method.name, method->class_name);
                     function_call_time += t_taken;
                 }
                 #endif
@@ -2595,11 +2604,18 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     *dst = E->value->call(p_instance, (const Variant **)argptrs, argc, err);
                 } else if (os->native.ptr()) {
                     if (*methodname != OScriptLanguage::get_singleton()->strings._init) {
-                        MethodBind *mb = ClassDB::get_method(os->native->get_name(), *methodname);
-                        if (!mb) {
-                            err.error = GDEXTENSION_CALL_ERROR_INVALID_METHOD;
+                        // godot-cpp's ClassDB only knows the classes this extension registers, so engine methods are
+                        // looked up through ExtensionDB and called through the interface.
+                        if (const ClassMethodInfo* method = ExtensionDB::get_method(os->native->get_name(), *methodname)) {
+                            Variant temp_ret;
+                            GDE_INTERFACE(object_method_bind_call)(
+                                method->bind, p_instance->_owner->_owner, reinterpret_cast<const GDExtensionConstVariantPtr*>(argptrs), argc, &temp_ret, &err);
+                            *dst = temp_ret;
                         } else {
-                            *dst = mb->call(p_instance->_owner, reinterpret_cast<const GDExtensionConstVariantPtr*>(argptrs), argc, err);
+                            // Unlike elsewhere, this can't fall back to a call by name: that would dispatch through
+                            // the instance's script first, so e.g. super._ready() would call the script's own
+                            // _ready() again. Like GDScript, a native method without a bind is an invalid call.
+                            err.error = GDEXTENSION_CALL_ERROR_INVALID_METHOD;
                         }
                     } else {
                         err.error = GDEXTENSION_CALL_OK;

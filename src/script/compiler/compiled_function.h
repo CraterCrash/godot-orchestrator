@@ -36,6 +36,11 @@ class OScriptCompiler;
 class OScriptInstance;
 class OScriptLanguage;
 
+namespace godot {
+    // From ExtensionDB
+    struct ClassMethodInfo;
+}
+
 class OScriptDataType {
 public:
     Vector<OScriptDataType> container_element_types;
@@ -315,7 +320,7 @@ private:
     Vector<GDExtensionPtrConstructor> constructors;
     Vector<GDExtensionPtrUtilityFunction> utilities;
     Vector<OScriptUtilityFunctions::FunctionPtr> os_utilities;
-    Vector<MethodBind*> methods;
+    Vector<const ClassMethodInfo*> methods;
     Vector<OScriptCompiledFunction*> lambdas;
 
     int code_size = 0;
@@ -351,7 +356,7 @@ private:
     const GDExtensionPtrConstructor* constructors_ptr = nullptr;
     const GDExtensionPtrUtilityFunction* utilities_ptr = nullptr;
     const OScriptUtilityFunctions::FunctionPtr* os_utilities_ptr = nullptr;
-    MethodBind** methods_ptr = nullptr;
+    const ClassMethodInfo* const* methods_ptr = nullptr;
     OScriptCompiledFunction** _lambdas_ptr = nullptr;
 
     #ifdef DEBUG_ENABLED
