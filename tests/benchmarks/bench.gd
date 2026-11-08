@@ -1,7 +1,8 @@
 extends Node
 
 # Runs every orchestration in res://benchmarks/cases. Each case extends Node and exposes a run() function
-# whose body is a tight loop around the code path being measured.
+# whose body is a tight loop around the code path being measured. A case named <name>_gdscript.gd is the
+# GDScript equivalent of <name>.torch, so the two can be compared.
 #
 # User args (after "--"):
 #   --filter=<substr>  only run cases whose file name contains <substr>
@@ -24,7 +25,7 @@ func _ready() -> void:
 	var files := Array(DirAccess.get_files_at(CASES_DIR))
 	files.sort()
 	for file: String in files:
-		if not file.ends_with(".torch"):
+		if not file.ends_with(".torch") and not file.ends_with(".gd"):
 			continue
 		var case_name := file.get_basename()
 		if not filter.is_empty() and not case_name.contains(filter):

@@ -129,6 +129,13 @@ def print_results(results, baseline):
         print(line)
     print()
 
+    # A <name>_gdscript case is the GDScript equivalent of <name>; show how far apart the two are.
+    for name in sorted(results):
+        reference = results.get(f"{name}_gdscript")
+        if reference and reference["min_usec"]:
+            ratio = results[name]["min_usec"] / reference["min_usec"]
+            print(f"{name}: orchestration takes {ratio:.2f}x as long as GDScript")
+
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Run the Orchestrator VM micro-benchmarks.")
