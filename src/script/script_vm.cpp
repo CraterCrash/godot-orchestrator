@@ -940,19 +940,33 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
             DISPATCH_OPCODE;
 
             OPCODE(OPCODE_OPERATOR_VALIDATED) {
-                CHECK_SPACE(5);
+                CHECK_SPACE(6);
 
                 int operator_index = code_ptr[ip + 4];
                 OSCRIPT_ERR_BREAK(operator_index < 0 || operator_index >= operator_funcs_count);
                 const GDExtensionPtrOperatorEvaluator op_func = operator_funcs_ptr[operator_index];
+                const Variant::Type ret_type = static_cast<Variant::Type>(code_ptr[ip + 5]);
 
                 GET_VARIANT_PTR(a, 0);
                 GET_VARIANT_PTR(b, 1);
                 GET_VARIANT_PTR(dst, 2);
 
-                op_func(a, b, dst);
+                // Unlike the engine's validated evaluators, the ones GDExtension exposes take pointers to the raw
+                // values rather than Variants, and they don't set the result's type. The compiler only emits this
+                // opcode when both operands have a known builtin type, so their raw values can be passed directly.
+                const void* left = godot::VariantInternal::get_opaque_pointer(a);
+                const void* right = godot::VariantInternal::get_opaque_pointer(b);
+                if (likely(dst->get_type() == ret_type)) {
+                    op_func(left, right, godot::VariantInternal::get_opaque_pointer(dst));
+                } else {
+                    // The result may also be one of the operands, so evaluate into a separate value first.
+                    Variant ret;
+                    GDE::Variant::construct(ret_type, ret, nullptr, 0);
+                    op_func(left, right, godot::VariantInternal::get_opaque_pointer(&ret));
+                    *dst = ret;
+                }
 
-                ip += 5;
+                ip += 6;
             }
             DISPATCH_OPCODE;
 

@@ -164,6 +164,9 @@ class OScriptBytecodeGenerator : public OScriptCodeGenerator {
     int get_name_map_pos(const StringName& p_identifier);
     int get_constant_pos(const Variant& p_value);
     int get_operation_pos(GDExtensionPtrOperatorEvaluator p_operation);
+    bool is_validated_operand(const Address& p_operand);
+    GDExtensionPtrOperatorEvaluator get_validated_operator(Variant::Operator p_operator, Variant::Type p_left_type, Variant::Type p_right_type, Variant::Type& r_result_type);
+    void write_validated_operator(const Address& p_target, Variant::Operator p_operator, const Address& p_left, const Address& p_right, GDExtensionPtrOperatorEvaluator p_op_func, Variant::Type p_result_type);
     int get_setter_pos(GDExtensionPtrSetter p_setter);
     int get_getter_pos(GDExtensionPtrGetter p_getter);
     int get_indexed_setter_pos(GDExtensionPtrIndexedSetter p_setter);

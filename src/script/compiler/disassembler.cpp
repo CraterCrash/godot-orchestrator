@@ -125,7 +125,7 @@ void OScriptCompiledFunction::disassemble(const Vector<String>& p_code_lines, Ve
 				text += " ";
 				text += DADDR(2);
 
-				incr += 5;
+				incr += 6;
 			} break;
 			case OPCODE_TYPE_TEST_BUILTIN: {
 				text += "type test ";
@@ -1308,15 +1308,7 @@ void OScriptCompiledFunction::disassemble(const Vector<String>& p_code_lines, Ve
 		        text += " = ";
 		        text += DADDR(1);
 		        text += " ";
-		        #ifdef DEBUG_ENABLED
-		        if (operator_names.size() > code_ptr[ip + 4]) {
-		            text += operator_names[code_ptr[ip + 4]];
-		        } else {
-		            text += "<operator " + itos(code_ptr[ip + 4]) + " unknown>";
-		        }
-		        #else
-		        text += "<operator names omitted>";
-		        #endif
+		        text += GDE::Variant::get_operator_name(static_cast<Variant::Operator>(code_ptr[ip + 4]));
 		        text += " ";
 		        text += DADDR(2);
 

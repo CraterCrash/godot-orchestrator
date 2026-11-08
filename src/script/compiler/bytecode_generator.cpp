@@ -119,6 +119,38 @@ int OScriptBytecodeGenerator::get_operation_pos(GDExtensionPtrOperatorEvaluator 
     return pos;
 }
 
+bool OScriptBytecodeGenerator::is_validated_operand(const Address& p_operand) {
+    // Validated operator evaluators take pointers to the raw operand values, so only builtin values qualify.
+    // Object values are stored differently inside a Variant, and untyped values have no fixed type.
+    return HAS_BUILTIN_TYPE(p_operand) && p_operand.type.builtin_type != Variant::NIL && p_operand.type.builtin_type != Variant::OBJECT;
+}
+
+GDExtensionPtrOperatorEvaluator OScriptBytecodeGenerator::get_validated_operator(Variant::Operator p_operator, Variant::Type p_left_type, Variant::Type p_right_type, Variant::Type& r_result_type) {
+    const GDExtensionPtrOperatorEvaluator op_func = GDE::Variant::get_validated_operator_evaluator(p_operator, p_left_type, p_right_type);
+    if (!op_func) {
+        return nullptr;
+    }
+
+    // The VM gives the result slot this type before evaluating, so it must be a builtin value type.
+    r_result_type = GDE::Variant::get_operator_return_type(p_operator, p_left_type, p_right_type);
+    if (r_result_type == Variant::NIL || r_result_type == Variant::OBJECT) {
+        return nullptr;
+    }
+    return op_func;
+}
+
+void OScriptBytecodeGenerator::write_validated_operator(const Address& p_target, Variant::Operator p_operator, const Address& p_left, const Address& p_right, GDExtensionPtrOperatorEvaluator p_op_func, Variant::Type p_result_type) {
+    append_opcode(OScriptCompiledFunction::OPCODE_OPERATOR_VALIDATED);
+    append(p_left);
+    append(p_right);
+    append(p_target);
+    append_op_eval(p_op_func);
+    append(p_result_type);
+    #ifdef DEBUG_ENABLED
+    add_debug_name(operator_names, get_operation_pos(p_op_func), GDE::Variant::get_operator_name(p_operator));
+    #endif
+}
+
 int OScriptBytecodeGenerator::get_setter_pos(GDExtensionPtrSetter p_setter) {
     if (setters_map.has(p_setter)) {
         return setters_map[p_setter];
@@ -989,18 +1021,13 @@ void OScriptBytecodeGenerator::write_type_adjust(const Address& p_target, Varian
 }
 
 void OScriptBytecodeGenerator::write_unary_operator(const Address& p_target, Variant::Operator p_operator, const Address& p_operand) {
-    if (HAS_BUILTIN_TYPE(p_operand)) {
-        // todo: add back in
-        // GDExtensionPtrOperatorEvaluator op_func = VariantUtils::get_validated_operator_evaluator(p_operator, p_operand.type.builtin_type, Variant::NIL);
-        // append_opcode(OScriptCompiledFunction::OPCODE_OPERATOR_VALIDATED);
-        // append(p_operand);
-        // append(Address());
-        // append(p_target);
-        // append_op_eval(op_func);
-        // #ifdef DEBUG_ENABLED
-        // add_debug_name(operator_names, get_operation_pos(op_func), VariantUtils::get_operator_name(p_operator));
-        // #endif
-        // return;
+    if (is_validated_operand(p_operand)) {
+        Variant::Type result_type = Variant::NIL;
+        const GDExtensionPtrOperatorEvaluator op_func = get_validated_operator(p_operator, p_operand.type.builtin_type, Variant::NIL, result_type);
+        if (op_func) {
+            write_validated_operator(p_target, p_operator, p_operand, Address(), op_func, result_type);
+            return;
+        }
     }
 
     // todo:
@@ -1012,9 +1039,6 @@ void OScriptBytecodeGenerator::write_unary_operator(const Address& p_target, Var
         append(Address());
         append(p_target);
         append(p_operator);
-        #ifdef DEBUG_ENABLED
-        add_debug_name(operator_names, p_operator, GDE::Variant::get_operator_name(p_operator));
-        #endif
         return;
     }
 
@@ -1055,6 +1079,22 @@ void OScriptBytecodeGenerator::write_binary_operator(const Address& p_target, Va
 		}
 	}
 
+    if (valid && is_validated_operand(p_left) && is_validated_operand(p_right)) {
+        Variant::Type result_type = Variant::NIL;
+        const GDExtensionPtrOperatorEvaluator op_func = get_validated_operator(p_operator, p_left.type.builtin_type, p_right.type.builtin_type, result_type);
+        if (op_func) {
+            if (p_target.mode == Address::TEMPORARY) {
+                const Variant::Type temp_type = temporaries[p_target.address].type;
+                if (result_type != temp_type) {
+                    write_type_adjust(p_target, result_type);
+                }
+            }
+
+            write_validated_operator(p_target, p_operator, p_left, p_right, op_func, result_type);
+            return;
+        }
+    }
+
     // todo:
     //  This is intentionally used to short-circuit the logic below.
     //  See script_vm OPCODE_OPERATOR_EVALUATE opcode handler for details why.
@@ -1064,34 +1104,8 @@ void OScriptBytecodeGenerator::write_binary_operator(const Address& p_target, Va
         append(p_right);
         append(p_target);
         append(p_operator);
-        #ifdef DEBUG_ENABLED
-        add_debug_name(operator_names, p_operator, GDE::Variant::get_operator_name(p_operator));
-        #endif
         return;
     }
-
-	if (valid) {
-		if (p_target.mode == Address::TEMPORARY) {
-			Variant::Type result_type = GDE::Variant::get_operator_return_type(p_operator, p_left.type.builtin_type, p_right.type.builtin_type);
-			Variant::Type temp_type = temporaries[p_target.address].type;
-			if (result_type != temp_type) {
-				write_type_adjust(p_target, result_type);
-			}
-		}
-
-		// Gather specific operator.
-	 //    GDExtensionPtrOperatorEvaluator op_func = VariantUtils::get_validated_operator_evaluator(p_operator, p_left.type.builtin_type, p_right.type.builtin_type);
-		// append_opcode(OScriptCompiledFunction::OPCODE_OPERATOR_VALIDATED);
-		// append(p_left);
-		// append(p_right);
-		// append(p_target);
-		// append_op_eval(op_func);
-	 //    UtilityFunctions::print("Using OPCODE_OPERATOR_VALIDATED for Operation ", p_operator, " with lhs=", p_left.type.builtin_type, " and rhs=", p_right.type.builtin_type);
-  //       #ifdef DEBUG_ENABLED
-		// add_debug_name(operator_names, get_operation_pos(op_func), VariantUtils::get_operator_name(p_operator));
-  //       #endif
-		// return;
-	}
 
 	// No specific types, perform variant evaluation.
 	append_opcode(OScriptCompiledFunction::OPCODE_OPERATOR);
