@@ -529,10 +529,14 @@ void (*type_init_function_table[])(Variant*) = {
 // and delegate directly.
 //
 #define BASE_CALLP_HELPER(p_base, p_method, p_args, p_arg_count, r_ret, r_error) \
-    if (p_base->get_type() == Variant::OBJECT) { \
-        Object* object = base->operator Object*(); \
-        if (*p_method != CoreStringName(new_) && object && object->get_class() == OScript::get_class_static()) { \
-            r_ret = static_cast<OScript*>(object)->callp(*p_method, p_args, p_arg_count, r_error); \
+    if (p_base == &stack[ADDR_STACK_SELF]) { \
+        /* Calls on self can't be calls on an OScript resource, so skip that check. */ \
+        p_base->callp(*p_method, p_args, p_arg_count, r_ret, r_error); \
+    } else if (p_base->get_type() == Variant::OBJECT) { \
+        /* dynamic_cast rather than get_class(), which calls into the engine and allocates a String. */ \
+        OScript* oscript = *p_method != CoreStringName(new_) ? dynamic_cast<OScript*>(p_base->operator Object*()) : nullptr; \
+        if (oscript) { \
+            r_ret = oscript->callp(*p_method, p_args, p_arg_count, r_error); \
         } else { \
             p_base->callp(*p_method, p_args, p_arg_count, r_ret, r_error); \
         } \
