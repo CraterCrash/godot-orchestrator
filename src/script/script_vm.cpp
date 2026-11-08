@@ -3970,7 +3970,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
             OPCODE(OPCODE_BREAKPOINT) {
                 #ifdef DEBUG_ENABLED
-                if (EngineDebugger::get_singleton()->is_active()) {
+                if (OScriptLanguage::get_singleton()->is_debugger_active()) {
                     OScriptLanguage::get_singleton()->debug_break("Breakpoint Statement", true);
                 }
                 #endif
@@ -3984,7 +3984,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 node = code_ptr[ip + 1];
                 ip += 2;
 
-                if (EngineDebugger::get_singleton()->is_active()) {
+                if (OScriptLanguage::get_singleton()->is_debugger_active()) {
                     bool do_break = false;
 
                     EngineDebugger* debugger = EngineDebugger::get_singleton();

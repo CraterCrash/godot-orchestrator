@@ -129,11 +129,14 @@ void OScriptLanguage::_init() {
     track_locals = ORCHESTRATOR_GET("debug/settings/always_track_local_variables", false);
     _call_stack = nullptr;
 
+    EngineDebugger* debugger = EngineDebugger::get_singleton();
+    _debugger_active = debugger && debugger->is_active();
+
     #if DEBUG_ENABLED
     // GDScript populates this in the ctor, but we can't do that here because singletons
     // are not yet available in the GDExtension when constructors are called.
     track_call_stack = true;
-    track_locals = track_locals || EngineDebugger::get_singleton()->is_active();
+    track_locals = track_locals || _debugger_active;
     #endif
 
     // Populate CoreConstants
@@ -1138,16 +1141,18 @@ void OScriptLanguage::enter_function(CallLevel* p_level, OScriptInstance* p_inst
     }
 
     #ifdef DEBUG_ENABLED
-    EngineDebugger* debugger = EngineDebugger::get_singleton();
-    if (debugger && debugger->is_active() && debugger->get_lines_left() > 0 && debugger->get_depth() >= 0) {
-        debugger->set_depth(debugger->get_depth() + 1);
+    if (_debugger_active) {
+        EngineDebugger* debugger = EngineDebugger::get_singleton();
+        if (debugger->get_lines_left() > 0 && debugger->get_depth() >= 0) {
+            debugger->set_depth(debugger->get_depth() + 1);
+        }
     }
     #endif
 
     if (unlikely(_call_stack_size) >= _debug_max_call_stack) {
         _debug_error = vformat("Stack overflow detected (stack size: %s)", _debug_max_call_stack);
         #ifdef DEBUG_ENABLED
-        if (debugger) {
+        if (EngineDebugger* debugger = EngineDebugger::get_singleton()) {
             debugger->script_debug(this, false, false);
         }
         #endif
@@ -1172,16 +1177,18 @@ void OScriptLanguage::exit_function() {
     }
 
     #ifdef DEBUG_ENABLED
-    EngineDebugger* debugger = EngineDebugger::get_singleton();
-    if (debugger && debugger->is_active() && debugger->get_lines_left() > 0 && debugger->get_depth() >= 0) {
-        debugger->set_depth(debugger->get_depth() - 1);
+    if (_debugger_active) {
+        EngineDebugger* debugger = EngineDebugger::get_singleton();
+        if (debugger->get_lines_left() > 0 && debugger->get_depth() >= 0) {
+            debugger->set_depth(debugger->get_depth() - 1);
+        }
     }
     #endif
 
     if (unlikely(_call_stack_size == 0)) {
         #ifdef DEBUG_ENABLED
         _debug_error = "Stack Underflow (Engine Bug)";
-        if (debugger) {
+        if (EngineDebugger* debugger = EngineDebugger::get_singleton()) {
             debugger->script_debug(this, false, false);
         }
         #else
@@ -1364,10 +1371,6 @@ bool OScriptLanguage::validate(const Ref<OScript>& p_script, const String& p_pat
     return true;
 }
 
-OScriptLanguage* OScriptLanguage::get_singleton() {
-    return _singleton;
-}
-
 void OScriptLanguage::create() {
     _singleton = memnew(OScriptLanguage);
 }
@@ -1411,6 +1414,7 @@ OScriptLanguage::OScriptLanguage() {
     _debug_max_call_stack = 0;
     track_call_stack = false;
     track_locals = false;
+    _debugger_active = false;
 }
 
 OScriptLanguage::~OScriptLanguage() {
