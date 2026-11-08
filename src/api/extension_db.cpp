@@ -157,6 +157,12 @@ PropertyInfo ExtensionDB::_resolve_type_to_property(const String& p_type, const 
         return { Variant::ARRAY, p_name, PROPERTY_HINT_ARRAY_TYPE, parts[1], PROPERTY_USAGE_DEFAULT };
     }
 
+    if (p_type.begins_with("typeddictionary::")) {
+        // The hint string is "<key type>;<value type>", the same format the engine uses for typed dictionaries.
+        const PackedStringArray parts = p_type.split("::", false);
+        return { Variant::DICTIONARY, p_name, PROPERTY_HINT_DICTIONARY_TYPE, parts[1], PROPERTY_USAGE_DEFAULT };
+    }
+
     if (p_type == "Variant") {
         return { Variant::NIL, p_name, PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_NIL_IS_VARIANT };
     }
