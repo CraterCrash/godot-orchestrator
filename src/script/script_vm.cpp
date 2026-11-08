@@ -577,10 +577,10 @@ GDExtensionTypePtr OScriptCompiledFunction::_get_ptrcall_return(Variant* r_ret, 
 
     // Otherwise ptrcall writes the raw value, so the slot must already hold that type. The compiler adjusts the
     // result's type before the call, this only guards against writing into the wrong kind of value.
-    if (unlikely(r_ret->get_type() != type)) {
+    if (unlikely(GDE::VariantInternal::get_type(r_ret) != type)) {
         GDE::Variant::construct(type, *r_ret, nullptr, 0);
     }
-    return godot::VariantInternal::get_opaque_pointer(r_ret);
+    return GDE::VariantInternal::get_opaque_pointer(r_ret);
 }
 
 bool OScriptCompiledFunction::_object_script_inherits(GDExtensionObjectPtr p_object, const Variant& p_value, const Script* p_type) {
@@ -695,7 +695,8 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
         // explicitly constructed below (arguments, the fixed self/class/nil slots, typed temporaries) is valid as a
         // NIL Variant from here on, and is safe to destroy at the end of the function. GDScript doesn't zero the
         // stack and constructs the remaining slots with memnew_placement(&stack[i], Variant) instead, which is
-        // inline there but a call into the engine for each slot here. See the note after the argument loop below.
+        // inline there but a call into the engine for each slot here. GDE::VariantInternal::initialize() checks
+        // this at startup; if it doesn't hold, the slots are constructed after the argument loop below instead.
         memset(aptr, 0, alloca_size);
         stack = reinterpret_cast<Variant*>(aptr);
 
@@ -751,12 +752,13 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
             }
         }
 
-        // The remaining stack slots are left as they are: the memset of the stack above already made them NIL
-        // Variants, and constructing each one would be a call into the engine. GDScript constructs them here with
-        // memnew_placement(&stack[i], Variant) instead. If the memset is ever removed, that loop must come back.
-        // for (int i = non_vararg_arg_count + FIXED_ADDRESSES_MAX; i < stack_size; i++) {
-        //     memnew_placement(&stack[i], Variant);
-        // }
+        // The memset of the stack above already made the remaining slots NIL Variants, as long as the engine's
+        // Variant layout is the one GDE::VariantInternal::initialize() checked. Otherwise construct them, as GDScript does.
+        if (unlikely(!GDE::VariantInternal::is_layout_verified())) {
+            for (int i = non_vararg_arg_count + FIXED_ADDRESSES_MAX; i < stack_size; i++) {
+                memnew_placement(&stack[i], Variant);
+            }
+        }
 
         if (is_vararg()) {
             Array vararg;
@@ -868,7 +870,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
         GDExtensionConstTypePtr m_ptr_args[MAX_VALIDATED_CALL_ARGS];                                                    \
         OSCRIPT_ERR_BREAK((m_argc) > MAX_VALIDATED_CALL_ARGS);                                                          \
         for (int i = 0; i < (m_argc); i++) {                                                                            \
-            m_ptr_args[i] = godot::VariantInternal::get_opaque_pointer(m_argptrs[i]);                                   \
+            m_ptr_args[i] = GDE::VariantInternal::get_opaque_pointer(m_argptrs[i]);                                     \
         }
 
     #define LOAD_INSTRUCTION_ARGS                   \
@@ -1050,15 +1052,15 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 // Unlike the engine's validated evaluators, the ones GDExtension exposes take pointers to the raw
                 // values rather than Variants, and they don't set the result's type. The compiler only emits this
                 // opcode when both operands have a known builtin type, so their raw values can be passed directly.
-                const void* left = godot::VariantInternal::get_opaque_pointer(a);
-                const void* right = godot::VariantInternal::get_opaque_pointer(b);
-                if (likely(dst->get_type() == ret_type)) {
-                    op_func(left, right, godot::VariantInternal::get_opaque_pointer(dst));
+                const void* left = GDE::VariantInternal::get_opaque_pointer(a);
+                const void* right = GDE::VariantInternal::get_opaque_pointer(b);
+                if (likely(GDE::VariantInternal::get_type(dst) == ret_type)) {
+                    op_func(left, right, GDE::VariantInternal::get_opaque_pointer(dst));
                 } else {
                     // The result may also be one of the operands, so evaluate into a separate value first.
                     Variant ret;
                     GDE::Variant::construct(ret_type, ret, nullptr, 0);
-                    op_func(left, right, godot::VariantInternal::get_opaque_pointer(&ret));
+                    op_func(left, right, GDE::VariantInternal::get_opaque_pointer(&ret));
                     *dst = ret;
                 }
 
@@ -4158,9 +4160,10 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
     OScriptLanguage::get_singleton()->exit_function();
 
-    // Free all stack addresses, since they are never copied.
+    // Free all stack addresses, since they are never copied. Most slots hold values the engine has nothing to free
+    // for (NIL, INT, ...), so this avoids calling into the engine for those.
     for (int i = 0; i < stack_size; i++) {
-        stack[i].~Variant();
+        GDE::VariantInternal::destroy(&stack[i]);
     }
 
     call_depth--;

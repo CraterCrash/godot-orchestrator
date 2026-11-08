@@ -22,6 +22,7 @@
 #include "common/resource_utils.h"
 #include "common/string_utils.h"
 #include "core/godot/gdextension_compat.h"
+#include "core/godot/variant/variant_internal.h"
 #include "orchestration/serialization/text/variant_parser.h"
 
 #include <godot_cpp/classes/expression.hpp>
@@ -72,18 +73,18 @@ struct AlphCompare {
 
 bool GDE::Variant::StringLikeVariantOrder::compare(const godot::Variant &p_lhs, const godot::Variant &p_rhs) {
     if (p_lhs.get_type() == godot::Variant::STRING) {
-        const String& lhs = *VariantInternal::get_string(&p_lhs);
+        const String& lhs = *godot::VariantInternal::get_string(&p_lhs);
         if (p_rhs.get_type() == godot::Variant::STRING) {
-            return AlphCompare::compare(lhs, *VariantInternal::get_string(&p_rhs));
+            return AlphCompare::compare(lhs, *godot::VariantInternal::get_string(&p_rhs));
         } else if (p_rhs.get_type() == godot::Variant::STRING_NAME) {
-            return AlphCompare::compare(lhs, *VariantInternal::get_string_name(&p_rhs));
+            return AlphCompare::compare(lhs, *godot::VariantInternal::get_string_name(&p_rhs));
         }
     } else if (p_lhs.get_type() == godot::Variant::STRING_NAME) {
-        const StringName& lhs = *VariantInternal::get_string_name(&p_lhs);
+        const StringName& lhs = *godot::VariantInternal::get_string_name(&p_lhs);
         if (p_rhs.get_type() == godot::Variant::STRING) {
-            return AlphCompare::compare(lhs, *VariantInternal::get_string(&p_rhs));
+            return AlphCompare::compare(lhs, *godot::VariantInternal::get_string(&p_rhs));
         } else if (p_rhs.get_type() == godot::Variant::STRING_NAME) {
-            return AlphCompare::compare(lhs, *VariantInternal::get_string_name(&p_rhs));
+            return AlphCompare::compare(lhs, *godot::VariantInternal::get_string_name(&p_rhs));
         }
     }
 
@@ -95,10 +96,10 @@ bool GDE::Variant::StringLikeVariantComparator::compare(const godot::Variant& p_
         return true;
     }
     if (p_lhs.get_type() == godot::Variant::STRING && p_rhs.get_type() == godot::Variant::STRING_NAME) {
-        return *VariantInternal::get_string(&p_lhs) == *VariantInternal::get_string_name(&p_rhs);
+        return *godot::VariantInternal::get_string(&p_lhs) == *godot::VariantInternal::get_string_name(&p_rhs);
     }
     if (p_lhs.get_type() == godot::Variant::STRING_NAME && p_rhs.get_type() == godot::Variant::STRING) {
-        return *VariantInternal::get_string_name(&p_lhs) == *VariantInternal::get_string(&p_rhs);
+        return *godot::VariantInternal::get_string_name(&p_lhs) == *godot::VariantInternal::get_string(&p_rhs);
     }
     return false;
 }
@@ -115,9 +116,9 @@ bool GDE::Variant::is_null(const godot::Variant& p_value) {
 bool GDE::Variant::is_read_only(const godot::Variant& p_value) {
     switch (p_value.get_type()) {
         case godot::Variant::ARRAY:
-            return VariantInternal::get_array(&p_value)->is_read_only();
+            return godot::VariantInternal::get_array(&p_value)->is_read_only();
         case godot::Variant::DICTIONARY:
-            return VariantInternal::get_dictionary(&p_value)->is_read_only();
+            return godot::VariantInternal::get_dictionary(&p_value)->is_read_only();
         default:
             return false;
     }
@@ -818,7 +819,7 @@ Object* GDE::Variant::get_validated_object_with_check(const godot::Variant& p_va
 }
 
 GDExtensionObjectPtr GDE::Variant::get_validated_object_ptr_with_check(const godot::Variant& p_value, bool& r_previously_freed) {
-    if (p_value.get_type() != godot::Variant::OBJECT) {
+    if (GDE::VariantInternal::get_type(&p_value) != godot::Variant::OBJECT) {
         r_previously_freed = false;
         return nullptr;
     }
@@ -832,11 +833,11 @@ GDExtensionObjectPtr GDE::Variant::get_validated_object_ptr_with_check(const god
 }
 
 GDExtensionObjectPtr GDE::Variant::get_object_ptr(const godot::Variant& p_value) {
-    if (p_value.get_type() != godot::Variant::OBJECT) {
+    if (GDE::VariantInternal::get_type(&p_value) != godot::Variant::OBJECT) {
         return nullptr;
     }
 
-    // Like the engine's VariantInternal::get_object, this doesn't validate the object.
+    // Like the engine's godot::VariantInternal::get_object, this doesn't validate the object.
     static GDExtensionTypeFromVariantConstructorFunc to_object = nullptr;
     if (unlikely(!to_object)) {
         to_object = GDE_INTERFACE(get_variant_to_type_constructor)(GDEXTENSION_VARIANT_TYPE_OBJECT);
