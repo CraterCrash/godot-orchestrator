@@ -1596,21 +1596,21 @@ OScriptCodeGenerator::Address OScriptCompiler::parse_expression(CompilerContext&
 							// Native method, use faster path.
 							OScriptCodeGenerator::Address self;
 							self.mode = OScriptCodeGenerator::Address::SELF;
-						    #ifdef ALLOW_VALIDATED_METHOD_CALL
 						    const ClassMethodInfo* method = ExtensionDB::get_method(p_context.script->native->get_name(), call->function_name);
 							if (!method) {
-								// Not an engine method (e.g. a class from another extension), so there is no method bind.
+								// No method bind (e.g. a class from another extension, or a virtual), so call it by name.
 								generator->write_call(result, self, call->function_name, arguments);
-							} else if (can_use_validate_call(method, arguments)) {
+							}
+						    #ifdef ALLOW_VALIDATED_METHOD_CALL
+							else if (can_use_validate_call(method, arguments)) {
 								// Exact arguments, use validated call.
 								generator->write_call_method_bind_validated(result, self, method, arguments);
-							} else {
+							}
+						    #endif
+							else {
 								// Not exact arguments, but still can use method bind call.
 								generator->write_call_method_bind(result, self, method, arguments);
 							}
-						    #else
-						    generator->write_call(result, self, call->function_name, arguments);
-						    #endif
 						} else if (call->is_static || p_context.is_static || (p_context.function_node && p_context.function_node->is_static) || call->function_name == StringName("new")) {
 							OScriptCodeGenerator::Address self;
 							self.mode = OScriptCodeGenerator::Address::CLASS;
@@ -1675,22 +1675,22 @@ OScriptCodeGenerator::Address OScriptCompiler::parse_expression(CompilerContext&
 									} else {
 										class_name = base.type.native_type == StringName() ? base.type.script_type->get_instance_base_type() : base.type.native_type;
 									}
-								    #ifdef ALLOW_VALIDATED_METHOD_CALL
 									const ClassMethodInfo* method = OScriptAnalyzer::class_exists(class_name) ? ExtensionDB::get_method(class_name, call->function_name) : nullptr;
-									if (method) {
-										if (can_use_validate_call(method, arguments)) {
-											// Exact arguments, use validated call.
-											generator->write_call_method_bind_validated(result, base, method, arguments);
-										} else {
-											// Not exact arguments, but still can use method bind call.
-											generator->write_call_method_bind(result, base, method, arguments);
-										}
-									} else {
+									if (!method) {
+										// No method bind (e.g. a script function, a class from another extension, or a
+										// virtual), so call it by name.
 										generator->write_call(result, base, call->function_name, arguments);
 									}
-								    #else
-								    generator->write_call(result, base, call->function_name, arguments);
+								    #ifdef ALLOW_VALIDATED_METHOD_CALL
+									else if (can_use_validate_call(method, arguments)) {
+										// Exact arguments, use validated call.
+										generator->write_call_method_bind_validated(result, base, method, arguments);
+									}
 								    #endif
+									else {
+										// Not exact arguments, but still can use method bind call.
+										generator->write_call_method_bind(result, base, method, arguments);
+									}
 								} else if (base.type.kind == OScriptDataType::BUILTIN) {
 									generator->write_call_builtin_type(result, base, base.type.builtin_type, call->function_name, arguments);
 								} else {

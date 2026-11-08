@@ -795,8 +795,12 @@ const ClassMethodInfo* ExtensionDB::get_method(const StringName& p_class_name, c
         ClassMethodInfo* method = clazz->methods.getptr(p_method_name);
         if (method) {
             if (!method->bind_resolved) {
-                method->bind = GDE_INTERFACE(classdb_get_method_bind)(
-                    clazz->name._native_ptr(), p_method_name._native_ptr(), method->hash);
+                // Virtual methods (e.g. _ready) are dispatched to scripts and have no method bind, and asking the
+                // engine for one prints an error.
+                if (!(method->method.flags & METHOD_FLAG_VIRTUAL)) {
+                    method->bind = GDE_INTERFACE(classdb_get_method_bind)(
+                        clazz->name._native_ptr(), p_method_name._native_ptr(), method->hash);
+                }
                 method->bind_resolved = true;
             }
             return method->bind ? method : nullptr;

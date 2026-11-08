@@ -2117,6 +2117,11 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 				}
                 #else
 				Object *base_obj = base->operator Object *();
+				if (unlikely(!base_obj)) {
+					// The call by name this replaces reported this instead of crashing, so keep doing that in release.
+					error_text = METHOD_CALL_ON_NULL_VALUE_ERROR(method);
+					OPCODE_BREAK;
+				}
                 #endif
 
 				Variant **argptrs = instruction_args;
