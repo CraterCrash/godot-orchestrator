@@ -817,6 +817,36 @@ Object* GDE::Variant::get_validated_object_with_check(const godot::Variant& p_va
     }
 }
 
+GDExtensionObjectPtr GDE::Variant::get_validated_object_ptr_with_check(const godot::Variant& p_value, bool& r_previously_freed) {
+    if (p_value.get_type() != godot::Variant::OBJECT) {
+        r_previously_freed = false;
+        return nullptr;
+    }
+
+    // The same check as the engine's Variant::get_validated_object_with_check: look the object up by its id, so a
+    // freed object is detected rather than dereferenced.
+    const uint64_t id = GDE_INTERFACE(variant_get_object_instance_id)(p_value._native_ptr());
+    GDExtensionObjectPtr object = id != 0 ? GDE_INTERFACE(object_get_instance_from_id)(id) : nullptr;
+    r_previously_freed = !object && id != 0;
+    return object;
+}
+
+GDExtensionObjectPtr GDE::Variant::get_object_ptr(const godot::Variant& p_value) {
+    if (p_value.get_type() != godot::Variant::OBJECT) {
+        return nullptr;
+    }
+
+    // Like the engine's VariantInternal::get_object, this doesn't validate the object.
+    static GDExtensionTypeFromVariantConstructorFunc to_object = nullptr;
+    if (unlikely(!to_object)) {
+        to_object = GDE_INTERFACE(get_variant_to_type_constructor)(GDEXTENSION_VARIANT_TYPE_OBJECT);
+    }
+
+    GDExtensionObjectPtr object = nullptr;
+    to_object(&object, const_cast<GDExtensionVariantPtr>(p_value._native_ptr()));
+    return object;
+}
+
 String GDE::Variant::get_call_error_text(const StringName& p_method, ConstVariantPtrs p_args, int p_arg_count, const GDExtensionCallError& r_error) {
     return get_call_error_text(nullptr, p_method, p_args, p_arg_count, r_error);
 }

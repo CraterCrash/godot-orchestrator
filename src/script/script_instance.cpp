@@ -295,7 +295,8 @@ const OScriptInstanceInfo OScriptInstance::INSTANCE_INFO = [] {
 }();
 
 bool OScriptInstanceBase::_is_same_script_instance() const {
-    return _owner && GDE_INTERFACE(object_get_script_instance)(_owner->_owner, OScriptLanguage::get_singleton()) == this;
+    // The engine compares the language with the engine object our get_language_func returns, not its wrapper.
+    return _owner && GDE_INTERFACE(object_get_script_instance)(_owner->_owner, OScriptLanguage::get_singleton()->_owner) == this;
 }
 
 void OScriptInstanceBase::property_set_fallback(const StringName& p_name, const Variant& p_value, bool* r_valid) {

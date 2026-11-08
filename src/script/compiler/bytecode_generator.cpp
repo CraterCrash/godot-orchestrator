@@ -634,9 +634,17 @@ OScriptCompiledFunction* OScriptBytecodeGenerator::write_end() {
 		for (const KeyValue<Variant, int>& K : constant_map) {
 			function->constants.write[K.value] = K.key;
 		}
+
+		// The constants keep these objects alive for as long as the function exists.
+		function->constant_objects.resize(constant_map.size());
+		for (int i = 0; i < function->constants.size(); i++) {
+			const Variant& constant = function->constants[i];
+			function->constant_objects.write[i] = constant.get_type() == Variant::OBJECT ? constant.operator Object*() : nullptr;
+		}
 	} else {
 		function->constants_ptr = nullptr;
 		function->constant_count = 0;
+		function->constant_objects.clear();
 	}
 
 	if (name_map.size()) {
@@ -1818,12 +1826,20 @@ void OScriptBytecodeGenerator::write_call_native_static(const Address& p_target,
 
 void OScriptBytecodeGenerator::write_call_native_static_validated(const Address& p_target, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) {
     ERR_FAIL_NULL_MSG(p_method, "Compiler bug: validated native static call without a method bind.");
+
+    // ptrcall writes the raw return value into the target, so the target must be a temporary whose type can be
+    // adjusted to the return type below. Anything else uses the Variant call.
+    if (p_method->has_return && p_target.mode != Address::NIL && p_target.mode != Address::TEMPORARY) {
+        write_call_native_static(p_target, p_method, p_arguments);
+        return;
+    }
     const bool has_return = p_method->has_return;
     const Variant::Type return_type = has_return ? p_method->method.return_val.type : Variant::NIL;
 
     CallTarget ct = get_call_target(p_target, return_type);
 
-    if (has_return) {
+    // A Variant return (NIL) is written as a whole Variant, only builtin returns need the target's type to match.
+    if (has_return && return_type != Variant::NIL) {
         Variant::Type temp_type = temporaries[ct.target.address].type;
         if (temp_type != return_type) {
             write_type_adjust(ct.target, return_type);
@@ -1862,12 +1878,20 @@ void OScriptBytecodeGenerator::write_call_method_bind(const Address& p_target, c
 
 void OScriptBytecodeGenerator::write_call_method_bind_validated(const Address& p_target, const Address& p_base, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) {
     ERR_FAIL_NULL_MSG(p_method, "Compiler bug: validated method bind call without a method bind.");
+
+    // ptrcall writes the raw return value into the target, so the target must be a temporary whose type can be
+    // adjusted to the return type below. Anything else uses the Variant call.
+    if (p_method->has_return && p_target.mode != Address::NIL && p_target.mode != Address::TEMPORARY) {
+        write_call_method_bind(p_target, p_base, p_method, p_arguments);
+        return;
+    }
     const bool has_return = p_method->has_return;
     const Variant::Type return_type = has_return ? p_method->method.return_val.type : Variant::NIL;
 
     CallTarget ct = get_call_target(p_target, return_type);
 
-    if (has_return) {
+    // A Variant return (NIL) is written as a whole Variant, only builtin returns need the target's type to match.
+    if (has_return && return_type != Variant::NIL) {
         Variant::Type temp_type = temporaries[ct.target.address].type;
         if (temp_type != return_type) {
             write_type_adjust(ct.target, return_type);

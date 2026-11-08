@@ -121,6 +121,11 @@ namespace GDE {
 
         static Object* get_validated_object_with_check(const godot::Variant& p_value, bool& r_previously_freed);
 
+        // These return the engine object rather than its godot-cpp wrapper. Looking up the wrapper locks an engine
+        // mutex, which is wasted when the object is only passed back through the interface (e.g. method binds).
+        static GDExtensionObjectPtr get_validated_object_ptr_with_check(const godot::Variant& p_value, bool& r_previously_freed);
+        static GDExtensionObjectPtr get_object_ptr(const godot::Variant& p_value);
+
         static String get_call_error_text(const StringName& p_method, ConstVariantPtrs p_args, int p_arg_count, const GDExtensionCallError& r_error);
         static String get_call_error_text(Object* p_base, const StringName& p_method, ConstVariantPtrs p_args, int p_arg_count, const GDExtensionCallError& r_error);
     };

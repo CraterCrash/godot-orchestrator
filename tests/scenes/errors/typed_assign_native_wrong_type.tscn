@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8tawnat02"]
+
+[ext_resource type="Script" uid="uid://c8tawnat01" path="res://scenes/errors/typed_assign_native_wrong_type.torch" id="1_mb"]
+
+[node name="Test" type="Node"]
+script = ExtResource("1_mb")

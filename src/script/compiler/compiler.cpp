@@ -39,10 +39,9 @@
 #include <godot_cpp/classes/resource_loader.hpp>
 
 // todo:
-//  Currently GodotCPP does not allow GDExtension code to lookup MethodBind pointers from the engine.
-//  This causes errors during validating method call lookup, so this define excludes making sure calls
-//  until such time that GodotCPP allows this.
-// #define ALLOW_VALIDATED_METHOD_CALL
+//  Engine method binds are called through GDExtension's ptrcall when the arguments are known to match exactly, see
+//  can_use_validate_call() for what that path supports.
+#define ALLOW_VALIDATED_METHOD_CALL
 
 static bool is_exact_type(const PropertyInfo &p_par_type, const OScriptDataType &p_arg_type) {
     if (!p_arg_type.has_type()) {
@@ -86,7 +85,27 @@ static bool can_use_validate_call(const ClassMethodInfo* p_method, const Vector<
         return false;
     }
 
+    if (info.arguments.size() > OScriptCompiledFunction::MAX_VALIDATED_CALL_ARGS) {
+        // The VM converts the arguments into a fixed-size array.
+        return false;
+    }
+
+    // GDExtension's ptrcall takes pointers to the raw values. The VM can point into a Variant for builtin types, but
+    // objects are passed as engine pointers, and Ref<T> returns hand back a reference that would have to be released,
+    // so those keep using the Variant method bind call.
+    if (p_method->has_return && info.return_val.type == Variant::OBJECT) {
+        return false;
+    }
+
     for (uint64_t i = 0; i < info.arguments.size(); i++) {
+        if (info.arguments[i].type == Variant::OBJECT) {
+            return false;
+        }
+        // Unlike GDScript, typed containers also keep the Variant call: through ptrcall the engine converts a
+        // mismatched container into an empty one instead of failing the call with an argument error.
+        if (info.arguments[i].hint == PROPERTY_HINT_ARRAY_TYPE || info.arguments[i].hint == PROPERTY_HINT_DICTIONARY_TYPE) {
+            return false;
+        }
         if (!is_exact_type(info.arguments[i], p_arguments[i].type)) {
             return false;
         }

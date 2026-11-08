@@ -308,6 +308,10 @@ private:
     Vector<int> code;
     Vector<int> default_arguments;
     Vector<Variant> constants;
+    // The godot-cpp wrapper of each object constant (null for other constants), resolved once when the function is
+    // generated. Typed opcodes check values against a native class or script that is almost always a constant, and
+    // looking a wrapper up at runtime locks an engine mutex.
+    Vector<Object*> constant_objects;
     Vector<StringName> global_names;
     Vector<GDExtensionPtrOperatorEvaluator> operator_funcs;
     Vector<GDExtensionPtrSetter> setters;
@@ -392,11 +396,18 @@ private:
     } profile;
     #endif
 
+    // Engine object helpers for the VM, which avoid looking up the object's godot-cpp wrapper.
+    static bool _object_is_class(GDExtensionObjectPtr p_object, const StringName& p_class);
+    static OScript* _get_object_oscript(GDExtensionObjectPtr p_object);
+    static bool _object_script_inherits(GDExtensionObjectPtr p_object, const Variant& p_value, const Script* p_type);
+    static GDExtensionTypePtr _get_ptrcall_return(Variant* r_ret, const ClassMethodInfo* p_method);
+
     String get_call_error(const String& p_where, const Variant** p_args, int p_arg_count, const Variant& p_result, const GDExtensionCallError& p_error) const;
     String get_callable_call_error(const String& p_where, const Callable& p_callable, const Variant** p_args, int p_arg_count, const Variant& p_result, const GDExtensionCallError& p_error) const;
 
 public:
     static constexpr int MAX_CALL_DEPTH = 2048; // Limit to avoid crash because of stack overflow
+    static constexpr int MAX_VALIDATED_CALL_ARGS = 16; // Validated method bind calls convert their arguments into a fixed array
 
     struct CallState {
         Signal completed;

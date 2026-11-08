@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8ptrcall02"]
+
+[ext_resource type="Script" uid="uid://c8ptrcall01" path="res://scenes/features/native_method_ptrcall.torch" id="1_mb"]
+
+[node name="NativeMethodPtrcall" type="Node"]
+script = ExtResource("1_mb")

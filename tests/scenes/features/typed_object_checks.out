@@ -1,0 +1,7 @@
+OSCRIPT_TEST_PASS
+gdscript cast: yes
+gdscript as orchestration: no
+self as DuplicateTestResource: no
+orchestration cast: yes
+TypedObjectChecks
+typed script return: ok
