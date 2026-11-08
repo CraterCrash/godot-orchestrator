@@ -2454,22 +2454,18 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 const Variant** argptrs = const_cast<const Variant**>(instruction_args);
                 GET_INSTRUCTION_ARG(dst, argc);
 
-                // This opcode is vastly different from GDScript because we do not have a way to call into
-                // Variant::call_utility_function like the engine does, and if we use the function pointer
-                // then we're using the validated path.
-                //
-                // In this case, we use the non-validated path by constructing an expression, and then we
-                // evaluate it. This is very expensive due to the requirement of an alloc of a parser and
-                // the parsing and evaluation of the expression.
-                //
-                // This should be used sparingly, and is currently only used when the utility function
-                // requires the use of vararg arguments.
-                //
-                // todo: advocate for the non-validated Variant::call_utility_function method to be exposed
+                // GDExtension doesn't expose the engine's Variant::call_utility_function, so this checks and converts
+                // the arguments itself and makes a pointer call (see GDE::Variant::call_utility_function).
                 String reason;
                 GDExtensionCallError error;
                 if (!GDE::Variant::call_utility_function(function, *dst, argptrs, argc, error, reason)) {
-                    error_text = reason;
+                    #ifdef DEBUG_ENABLED
+                    if (!reason.is_empty()) {
+                        error_text = reason;
+                    } else {
+                        error_text = get_call_error(vformat(R"*(utility function "%s()")*", function), argptrs, argc, *dst, error);
+                    }
+                    #endif
                     OPCODE_BREAK;
                 }
 

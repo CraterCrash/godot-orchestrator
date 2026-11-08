@@ -725,6 +725,15 @@ FunctionInfo ExtensionDB::get_utility_function(const StringName& p_name) {
     return _singleton->utility_functions[p_name];
 }
 
+const FunctionInfo* ExtensionDB::get_utility_function_info(const StringName& p_name) {
+    FunctionInfo* info = _singleton->utility_functions.getptr(p_name);
+    if (info && !info->ptr_resolved) {
+        info->ptr = GDE_INTERFACE(variant_get_ptr_utility_function)(p_name._native_ptr(), info->hash);
+        info->ptr_resolved = true;
+    }
+    return info;
+}
+
 bool ExtensionDB::is_class_enum_bitfield(const StringName& p_class_name, const StringName& p_enum_name) {
     if (_singleton->classes.has(p_class_name)) {
         return _singleton->classes[p_class_name].bitfield_enums.has(p_enum_name);
