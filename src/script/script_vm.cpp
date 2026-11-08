@@ -629,6 +629,11 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
         alloca_size = vsize * FIXED_ADDRESSES_MAX + vsize * instruction_arg_size + sizeof(Variant) * stack_size;
 
         uint8_t* aptr = static_cast<uint8_t*>(alloca(alloca_size));
+        // Zeroing the stack is load-bearing: an all-zero Variant is a NIL Variant, so every stack slot that isn't
+        // explicitly constructed below (arguments, the fixed self/class/nil slots, typed temporaries) is valid as a
+        // NIL Variant from here on, and is safe to destroy at the end of the function. GDScript doesn't zero the
+        // stack and constructs the remaining slots with memnew_placement(&stack[i], Variant) instead, which is
+        // inline there but a call into the engine for each slot here. See the note after the argument loop below.
         memset(aptr, 0, alloca_size);
         stack = reinterpret_cast<Variant*>(aptr);
 
@@ -684,9 +689,12 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
             }
         }
 
-        for (int i = non_vararg_arg_count + FIXED_ADDRESSES_MAX; i < stack_size; i++) {
-            memnew_placement(&stack[i], Variant);
-        }
+        // The remaining stack slots are left as they are: the memset of the stack above already made them NIL
+        // Variants, and constructing each one would be a call into the engine. GDScript constructs them here with
+        // memnew_placement(&stack[i], Variant) instead. If the memset is ever removed, that loop must come back.
+        // for (int i = non_vararg_arg_count + FIXED_ADDRESSES_MAX; i < stack_size; i++) {
+        //     memnew_placement(&stack[i], Variant);
+        // }
 
         if (is_vararg()) {
             Array vararg;
