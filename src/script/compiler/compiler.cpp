@@ -921,7 +921,10 @@ Error OScriptCompiler::parse_block(CompilerContext& p_context, const OScriptPars
 				if (for_n->list && for_n->list->type == OScriptParser::Node::CALL) {
 					OScriptParser::CallNode *call = static_cast<OScriptParser::CallNode *>(for_n->list);
 					if (call->get_callee_type() == OScriptParser::Node::IDENTIFIER) {
-						if (static_cast<OScriptParser::IdentifierNode *>(call->callee)->name == StringName("range")) {
+						// The For Loop and For Each nodes iterate over "_oscript_internal_range", which is OScript's
+						// "range" (same arguments, exclusive end), so it gets the same optimization.
+						const StringName& callee_name = static_cast<OScriptParser::IdentifierNode *>(call->callee)->name;
+						if (callee_name == StringName("range") || callee_name == StringName("_oscript_internal_range")) {
 							range_call = call;
 						}
 					}
