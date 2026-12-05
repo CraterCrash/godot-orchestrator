@@ -456,7 +456,14 @@ void OrchestratorEditorGraphPanel::_show_node_context_menu(OrchestratorEditorGra
     menu->add_icon_shortcut("ActionCopy", ED_ACTION_SHORTCUT("ui_copy", "Copy"), callable_mp_this(_copy_nodes_request));
     menu->add_icon_shortcut("Duplicate", ED_ACTION_SHORTCUT("ui_graph_duplicate", "Duplicate"), callable_mp_this(_duplicate_nodes_request));
 
+    GraphFrame* parent_frame = get_element_frame(p_node->get_name());
+
     if (is_reroute) {
+        if (parent_frame != nullptr) {
+            menu->add_separator("Organization");
+            menu->add_shortcut(ED_GET_SHORTCUT("graph_editor/detach_from_frame"), callable_mp_this(_detach_node_from_frame).bind(p_node->get_name()));
+        }
+
         menu->set_position(p_node->get_screen_position() + p_position * get_zoom());
         menu->popup();
         return;
@@ -481,8 +488,6 @@ void OrchestratorEditorGraphPanel::_show_node_context_menu(OrchestratorEditorGra
     }
 
     menu->add_separator("Organization");
-
-    GraphFrame* parent_frame = get_element_frame(p_node->get_name());
     menu->add_shortcut(ED_GET_SHORTCUT("graph_editor/detach_from_frame"), callable_mp_this(_detach_node_from_frame).bind(p_node->get_name()), { .visible = parent_frame != nullptr });
 
     const bool can_expand = cast_to<OScriptNodeCallScriptFunction>(script_node.ptr()) != nullptr;
