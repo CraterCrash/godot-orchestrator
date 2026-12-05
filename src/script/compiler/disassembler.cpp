@@ -872,7 +872,7 @@ void OScriptCompiledFunction::disassemble(const Vector<String>& p_code_lines, Ve
 
 				text += DADDR(2 + argc) + " = ";
 
-				text += DADDR(1) + ".";
+				text += DADDR(1 + argc) + ".";
 				text += builtin_methods_names[code_ptr[ip + 4 + argc]];
 
 				text += "(";
@@ -885,7 +885,7 @@ void OScriptCompiledFunction::disassemble(const Vector<String>& p_code_lines, Ve
 				}
 				text += ")";
 
-				incr = 5 + argc;
+				incr = 6 + argc;
 			} break;
 			case OPCODE_CALL_UTILITY: {
 				int instr_var_args = code_ptr[++ip];

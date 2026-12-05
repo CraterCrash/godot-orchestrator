@@ -2519,7 +2519,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
             OPCODE(OPCODE_CALL_BUILTIN_TYPE_VALIDATED) {
                 LOAD_INSTRUCTION_ARGS
 
-                CHECK_SPACE(3 + instr_arg_count);
+                CHECK_SPACE(4 + instr_arg_count);
 
                 ip += instr_arg_count;
 
@@ -2532,10 +2532,29 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GDExtensionPtrBuiltInMethod method = builtin_methods_ptr[code_ptr[ip + 2]];
                 Variant **argptrs = instruction_args;
 
-                GET_INSTRUCTION_ARG(ret, argc + 1);
-                method(base, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), ret, argc);
+                // Like ptrcall, GDExtension's builtin methods take pointers to the raw values. The compiler only emits
+                // this for a base of the method's type and arguments of the exact parameter types.
+                void* base_ptr = GDE::VariantInternal::get_opaque_pointer(base);
+                OSCRIPT_ERR_BREAK(!base_ptr);
+                LOAD_PTRCALL_ARGS(ptr_args, argptrs, argc);
 
-                ip += 3;
+                // NIL: no return value, VARIANT_MAX: a Variant return written to the Variant itself, anything else:
+                // the raw value, written into a result slot of that type.
+                GET_INSTRUCTION_ARG(ret, argc + 1);
+                const int ret_type = code_ptr[ip + 3];
+                void* ret_ptr = nullptr;
+                if (ret_type == Variant::VARIANT_MAX) {
+                    ret_ptr = ret;
+                } else if (ret_type != Variant::NIL) {
+                    if (unlikely(GDE::VariantInternal::get_type(ret) != ret_type)) {
+                        GDE::Variant::construct(static_cast<Variant::Type>(ret_type), *ret, nullptr, 0);
+                    }
+                    ret_ptr = GDE::VariantInternal::get_opaque_pointer(ret);
+                }
+
+                method(base_ptr, ptr_args, ret_ptr, argc);
+
+                ip += 4;
             }
             DISPATCH_OPCODE;
 

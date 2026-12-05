@@ -1737,9 +1737,18 @@ void OScriptBytecodeGenerator::write_call_builtin_type(const Address& p_target, 
 
     const MethodInfo method = GDE::Variant::get_builtin_method(p_type, p_method);
     const int64_t hash = GDE::Variant::get_builtin_method_hash(p_type, p_method);
+
+    // The validated call is a pointer call: GDExtension's builtin methods take pointers to the raw base, argument
+    // and return values. The VM can point into a Variant for builtin types, so this needs a typed base of the
+    // method's type and arguments of exactly the parameter types. Variant parameters, objects, and static methods
+    // (no base) keep the call by name.
+    const bool has_return = method.return_val.type != Variant::NIL || (method.return_val.usage & PROPERTY_USAGE_NIL_IS_VARIANT);
     if (method.flags & METHOD_FLAG_VARARG) {
         is_validated = false; // Vararg needs runtime checks, can't use validated call.
-    } else if (p_arguments.size() == method.arguments.size()) {
+    } else if (!p_is_static && IS_BUILTIN_TYPE(p_base, p_type) && p_arguments.size() == method.arguments.size()
+            && p_arguments.size() <= OScriptCompiledFunction::MAX_VALIDATED_CALL_ARGS
+            && method.return_val.type != Variant::OBJECT
+            && (!has_return || p_target.mode == Address::NIL || p_target.mode == Address::TEMPORARY)) {
         bool all_types_exact = true;
         for (int i = 0; i < p_arguments.size(); i++) {
             if (!IS_BUILTIN_TYPE(p_arguments[i], method.arguments[i].type)) {
@@ -1750,9 +1759,11 @@ void OScriptBytecodeGenerator::write_call_builtin_type(const Address& p_target, 
         is_validated = all_types_exact;
     }
 
-    // todo: fix
-    // Always force non-validated due to validation method call issues.
-    is_validated = false;
+    GDExtensionPtrBuiltInMethod ptr = nullptr;
+    if (is_validated) {
+        ptr = GDE_INTERFACE(variant_get_ptr_builtin_method)(static_cast<GDExtensionVariantType>(p_type), p_method._native_ptr(), hash);
+        is_validated = ptr != nullptr;
+    }
 
     if (!is_validated) {
         // Perform regular call.
@@ -1774,11 +1785,16 @@ void OScriptBytecodeGenerator::write_call_builtin_type(const Address& p_target, 
         return;
     }
 
-    Variant::Type result_type = method.return_val.type;
+    // What the VM points the return at: nothing (void), the Variant itself (Variant return), or the raw value of a
+    // result slot of that type.
+    const bool variant_return = has_return && method.return_val.type == Variant::NIL;
+    const Variant::Type result_type = method.return_val.type;
     CallTarget ct = get_call_target(p_target, result_type);
-    Variant::Type temp_type = temporaries[ct.target.address].type;
-    if (result_type != temp_type) {
-        write_type_adjust(ct.target, result_type);
+    if (has_return && !variant_return) {
+        Variant::Type temp_type = temporaries[ct.target.address].type;
+        if (result_type != temp_type) {
+            write_type_adjust(ct.target, result_type);
+        }
     }
 
     append_opcode_and_argcount(OScriptCompiledFunction::OPCODE_CALL_BUILTIN_TYPE_VALIDATED, 2 + p_arguments.size());
@@ -1788,10 +1804,8 @@ void OScriptBytecodeGenerator::write_call_builtin_type(const Address& p_target, 
     append(p_base);
     append(ct.target);
     append(p_arguments.size());
-
-    GDExtensionVariantType type = static_cast<GDExtensionVariantType>(p_type);
-    GDExtensionPtrBuiltInMethod ptr = GDE_INTERFACE(variant_get_ptr_builtin_method)(type, p_method._native_ptr(), hash);
     append(ptr);
+    append(!has_return ? Variant::NIL : (variant_return ? Variant::VARIANT_MAX : result_type));
     ct.cleanup();
 
     #ifdef DEBUG_ENABLED
