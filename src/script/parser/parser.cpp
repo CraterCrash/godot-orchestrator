@@ -3418,6 +3418,7 @@ OScriptParser::FunctionNode* OScriptParser::build_function(const Ref<OScriptFunc
 
     for (const PropertyInfo& argument : p_function->get_method_info().arguments) {
         ParameterNode* param = build_parameter(argument);
+        param->identifier->script_node_id = p_function->get_owning_node_id();
         function_node->parameters_indices[param->identifier->name] = function_node->parameters.size();
         function_node->parameters.push_back(param);
     }
