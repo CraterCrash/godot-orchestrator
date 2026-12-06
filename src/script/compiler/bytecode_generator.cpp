@@ -19,6 +19,7 @@
 #include "api/extension_db.h"
 #include "core/godot/variant/variant_internal.h"
 #include "common/method_utils.h"
+#include "common/variant_struct_schema.h"
 #include "core/godot/gdextension_compat.h"
 #include "core/godot/variant/variant.h"
 #include "script/language.h"
@@ -1381,19 +1382,39 @@ void OScriptBytecodeGenerator::write_set_named(const Address& p_target, const St
 }
 
 void OScriptBytecodeGenerator::write_get_named(const Address& p_target, const StringName& p_name, const Address& p_source) {
-    if (HAS_BUILTIN_TYPE(p_source)) {
-        // todo: add validated back in after determining why this fails in GDE
-        // GDExtensionPtrGetter getter = VariantUtils::get_member_validated_getter(p_source.type.builtin_type, p_name);
-        // if (getter) {
-        //     append_opcode(OScriptCompiledFunction::OPCODE_GET_NAMED_VALIDATED);
-        //     append(p_source);
-        //     append(p_target);
-        //     append(getter);
-        //     #ifdef DEBUG_ENABLED
-        //     add_debug_name(getter_names, get_getter_pos(getter), p_name);
-        //     #endif
-        //     return;
-        // }
+    // Deviation from GDScript: GDExtension's getters take pointers to the raw base and result values rather than
+    // Variants, so this also needs a temporary result that the VM can make the member's type. Anything else, such as
+    // a member the type doesn't have, keeps the access by name.
+    if (IS_BUILTIN_TYPE(p_source, p_source.type.builtin_type) && p_target.mode == Address::TEMPORARY) {
+        const Variant::Type type = p_source.type.builtin_type;
+        Variant::Type member_type = Variant::NIL;
+        for (const PropertyInfo& property : VariantStructSchema::get_properties(type)) {
+            if (property.name == p_name) {
+                member_type = property.type;
+                break;
+            }
+        }
+
+        GDExtensionPtrGetter getter = nullptr;
+        if (member_type != Variant::NIL) {
+            getter = GDE_INTERFACE(variant_get_ptr_getter)(static_cast<GDExtensionVariantType>(type), p_name._native_ptr());
+        }
+
+        if (getter) {
+            if (temporaries[p_target.address].type != member_type) {
+                write_type_adjust(p_target, member_type);
+            }
+
+            append_opcode(OScriptCompiledFunction::OPCODE_GET_NAMED_VALIDATED);
+            append(p_source);
+            append(p_target);
+            append(getter);
+            append(member_type);
+            #ifdef DEBUG_ENABLED
+            add_debug_name(getter_names, get_getter_pos(getter), p_name);
+            #endif
+            return;
+        }
     }
 
     append_opcode(OScriptCompiledFunction::OPCODE_GET_NAMED);

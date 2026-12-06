@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8getnval02"]
+
+[ext_resource type="Script" uid="uid://c8getnval01" path="res://scenes/features/get_named_validated.torch" id="1_gn"]
+
+[node name="GetNamedValidated" type="Node"]
+script = ExtResource("1_gn")

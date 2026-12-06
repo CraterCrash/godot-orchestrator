@@ -1412,7 +1412,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
             DISPATCH_OPCODE;
 
             OPCODE(OPCODE_GET_NAMED_VALIDATED) {
-                CHECK_SPACE(3);
+                CHECK_SPACE(5);
 
                 GET_VARIANT_PTR(src, 0);
                 GET_VARIANT_PTR(dst, 1);
@@ -1420,10 +1420,20 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 const int index_getter = code_ptr[ip + 3];
                 OSCRIPT_ERR_BREAK(index_getter < 0 || index_getter >= getters_count);
 
-                const GDExtensionPtrGetter getter = getters_ptr[index_getter];
-                getter(src, dst);
+                // GDExtension's getters take pointers to the raw values. The compiler only emits this for a base of
+                // the member's owner type, with a result slot the member's type is written into.
+                const void* base_ptr = GDE::VariantInternal::get_opaque_pointer(src);
+                OSCRIPT_ERR_BREAK(!base_ptr);
 
-                ip += 4;
+                const Variant::Type member_type = static_cast<Variant::Type>(code_ptr[ip + 4]);
+                if (unlikely(GDE::VariantInternal::get_type(dst) != member_type)) {
+                    GDE::Variant::construct(member_type, *dst, nullptr, 0);
+                }
+
+                const GDExtensionPtrGetter getter = getters_ptr[index_getter];
+                getter(base_ptr, GDE::VariantInternal::get_opaque_pointer(dst));
+
+                ip += 5;
             }
             DISPATCH_OPCODE;
 
