@@ -1,0 +1,4 @@
+OSCRIPT_TEST_PASS
+derived as base: yes
+base as derived: no
+derived assigned to base: ok
