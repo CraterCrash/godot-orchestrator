@@ -305,7 +305,7 @@ int OScriptBytecodeGenerator::address_of(const Address& p_address) {
             return p_address.address | (OScriptCompiledFunction::ADDR_TYPE_STACK << OScriptCompiledFunction::ADDR_BITS);
         }
         case Address::TEMPORARY: {
-            temporaries.write[p_address.address].bytecode_indices.push_back(opcodes.size());
+            temporaries.write[p_address.address].bytecode_indices.push_back(get_code_position());
             return -1;
         }
         case Address::NIL: {
@@ -313,6 +313,13 @@ int OScriptBytecodeGenerator::address_of(const Address& p_address) {
         }
     }
     return -1; // Unreachable.
+}
+
+int OScriptBytecodeGenerator::get_code_position() {
+    // The position may become a jump target, and a jump there must still land on a marker for the code that follows
+    // it, so the last marker can no longer be retargeted by write_newline().
+    last_script_node_pos = -1;
+    return opcodes.size();
 }
 
 void OScriptBytecodeGenerator::append_opcode(OScriptCompiledFunction::Opcode p_code) {
@@ -390,7 +397,7 @@ void OScriptBytecodeGenerator::append(OScriptCompiledFunction* p_lambda) {
 }
 
 void OScriptBytecodeGenerator::patch_jump(int p_address) {
-    opcodes.write[p_address] = opcodes.size();
+    opcodes.write[p_address] = get_code_position();
 }
 
 uint32_t OScriptBytecodeGenerator::add_parameter(const StringName& p_name, bool p_is_optional, const OScriptDataType& p_type) {
@@ -577,7 +584,7 @@ bool OScriptBytecodeGenerator::is_local_dirty(const Address& p_address) {
 void OScriptBytecodeGenerator::start_parameters() {
     if (function->default_arg_count > 0) {
         append(OScriptCompiledFunction::OPCODE_JUMP_TO_DEF_ARGUMENT);
-        function->default_arguments.push_back(opcodes.size());
+        function->default_arguments.push_back(get_code_position());
     }
 }
 
@@ -1189,14 +1196,14 @@ void OScriptBytecodeGenerator::write_type_test(const Address& p_target, const Ad
 void OScriptBytecodeGenerator::write_and_left_operand(const Address& p_left_operand) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF_NOT);
     append(p_left_operand);
-    logic_op_jump_pos1.push_back(opcodes.size());
+    logic_op_jump_pos1.push_back(get_code_position());
     append(0); // Jump target, will be patched.
 }
 
 void OScriptBytecodeGenerator::write_and_right_operand(const Address& p_right_operand) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF_NOT);
     append(p_right_operand);
-    logic_op_jump_pos2.push_back(opcodes.size());
+    logic_op_jump_pos2.push_back(get_code_position());
     append(0); // Jump target, will be patched.
 }
 
@@ -1207,7 +1214,7 @@ void OScriptBytecodeGenerator::write_end_and(const Address& p_target) {
 
     // Jump away from the fail condition.
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP);
-    append(opcodes.size() + 3);
+    append(get_code_position() + 3);
 
     // Here it means one of operands is false.
     patch_jump(logic_op_jump_pos1.back()->get());
@@ -1222,14 +1229,14 @@ void OScriptBytecodeGenerator::write_end_and(const Address& p_target) {
 void OScriptBytecodeGenerator::write_or_left_operand(const Address& p_left_operand) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF);
     append(p_left_operand);
-    logic_op_jump_pos1.push_back(opcodes.size());
+    logic_op_jump_pos1.push_back(get_code_position());
     append(0); // Jump target, will be patched.
 }
 
 void OScriptBytecodeGenerator::write_or_right_operand(const Address& p_right_operand) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF);
     append(p_right_operand);
-    logic_op_jump_pos2.push_back(opcodes.size());
+    logic_op_jump_pos2.push_back(get_code_position());
     append(0); // Jump target, will be patched.
 }
 
@@ -1240,7 +1247,7 @@ void OScriptBytecodeGenerator::write_end_or(const Address& p_target) {
 
     // Jump away from the success condition.
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP);
-    append(opcodes.size() + 3);
+    append(get_code_position() + 3);
 
     // Here it means one of operands is true.
     patch_jump(logic_op_jump_pos1.back()->get());
@@ -1259,7 +1266,7 @@ void OScriptBytecodeGenerator::write_start_ternary(const Address& p_target) {
 void OScriptBytecodeGenerator::write_ternary_condition(const Address& p_condition) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF_NOT);
     append(p_condition);
-    ternary_jump_fail_pos.push_back(opcodes.size());
+    ternary_jump_fail_pos.push_back(get_code_position());
     append(0); // Jump target, will be patched.
 }
 
@@ -1270,7 +1277,7 @@ void OScriptBytecodeGenerator::write_ternary_true_expr(const Address& p_expr) {
 
     // Jump away from the false path.
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP);
-    ternary_jump_skip_pos.push_back(opcodes.size());
+    ternary_jump_skip_pos.push_back(get_code_position());
     append(0);
 
     // Fail must jump here.
@@ -1576,7 +1583,7 @@ void OScriptBytecodeGenerator::write_assign_default_parameter(const Address& p_d
     } else {
         write_assign(p_dst, p_src);
     }
-    function->default_arguments.push_back(opcodes.size());
+    function->default_arguments.push_back(get_code_position());
 }
 
 void OScriptBytecodeGenerator::write_store_global(const Address& p_dest, int p_global_index) {
@@ -2169,13 +2176,13 @@ void OScriptBytecodeGenerator::write_await(const Address& p_target, const Addres
 void OScriptBytecodeGenerator::write_if(const Address& p_condition) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF_NOT);
     append(p_condition);
-    if_jmp_addrs.push_back(opcodes.size());
+    if_jmp_addrs.push_back(get_code_position());
     append(0); // Jump destination, will be patched.
 }
 
 void OScriptBytecodeGenerator::write_else() {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP); // Jump from true if block;
-    int else_jmp_addr = opcodes.size();
+    int else_jmp_addr = get_code_position();
     append(0); // Jump destination, will be patched.
 
     patch_jump(if_jmp_addrs.back()->get());
@@ -2191,7 +2198,7 @@ void OScriptBytecodeGenerator::write_endif() {
 void OScriptBytecodeGenerator::write_jump_if_shared(const Address& p_value) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF_SHARED);
     append(p_value);
-    if_jmp_addrs.push_back(opcodes.size());
+    if_jmp_addrs.push_back(get_code_position());
     append(0); // Jump destination, will be patched.
 }
 
@@ -2400,13 +2407,13 @@ void OScriptBytecodeGenerator::write_for(const Address& p_variable, bool p_use_c
 		append(container);
 	}
 	append(p_use_conversion ? temp : p_variable);
-	for_jmp_addrs.push_back(opcodes.size());
+	for_jmp_addrs.push_back(get_code_position());
 	append(0); // End of loop address, will be patched.
 	append_opcode(OScriptCompiledFunction::OPCODE_JUMP);
-	append(opcodes.size() + (p_is_range ? 7 : 6)); // Skip over 'continue' code.
+	append(get_code_position() + (p_is_range ? 7 : 6)); // Skip over 'continue' code.
 
 	// Next iteration.
-	int continue_addr = opcodes.size();
+	int continue_addr = get_code_position();
 	continue_addrs.push_back(continue_addr);
 	append_opcode(iterate_opcode);
 	append(counter);
@@ -2417,7 +2424,7 @@ void OScriptBytecodeGenerator::write_for(const Address& p_variable, bool p_use_c
 		append(container);
 	}
 	append(p_use_conversion ? temp : p_variable);
-	for_jmp_addrs.push_back(opcodes.size());
+	for_jmp_addrs.push_back(get_code_position());
 	append(0); // Jump destination, will be patched.
 
 	if (p_use_conversion) {
@@ -2459,14 +2466,14 @@ void OScriptBytecodeGenerator::write_endfor(bool p_is_range) {
 
 void OScriptBytecodeGenerator::start_while_condition() {
     current_breaks_to_patch.push_back(List<int>());
-    continue_addrs.push_back(opcodes.size());
+    continue_addrs.push_back(get_code_position());
 }
 
 void OScriptBytecodeGenerator::write_while(const Address& p_condition) {
     // Condition check.
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF_NOT);
     append(p_condition);
-    while_jmp_addrs.push_back(opcodes.size());
+    while_jmp_addrs.push_back(get_code_position());
     append(0); // End of loop address, will be patched.
 }
 
@@ -2489,7 +2496,7 @@ void OScriptBytecodeGenerator::write_endwhile() {
 
 void OScriptBytecodeGenerator::write_break() {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP);
-    current_breaks_to_patch.back()->get().push_back(opcodes.size());
+    current_breaks_to_patch.back()->get().push_back(get_code_position());
     append(0);
 }
 
@@ -2505,8 +2512,20 @@ void OScriptBytecodeGenerator::write_breakpoint() {
 void OScriptBytecodeGenerator::write_newline(int p_node) {
     if (OScriptLanguage::get_singleton()->should_track_call_stack() && p_node >= 0 && p_node != current_script_node_id) {
         // Add newline for debugger and stack tracking if enabled in the project settings.
-        append_opcode(OScriptCompiledFunction::OPCODE_SCRIPT_NODE);
-        append(p_node);
+        // Deviation from GDScript: when the previous marker is the last thing emitted, no instruction runs under it, so
+        // it's retargeted to this node instead of adding another. Errors keep their node, as each instruction keeps the
+        // marker before it. Not done once the position after the marker was taken as a possible jump target (see
+        // get_code_position()), since a jump there must land on this node's marker. E.g. a node evaluating pure inputs
+        // emitted "node 16, node 15, ..., node 16", stopping a breakpoint on node 16 before and after its inputs.
+        const bool marker_is_last = last_script_node_pos >= 0 && last_script_node_pos == opcodes.size() - 2
+            && opcodes[last_script_node_pos] == OScriptCompiledFunction::OPCODE_SCRIPT_NODE;
+        if (marker_is_last) {
+            opcodes.write[last_script_node_pos + 1] = p_node;
+        } else {
+            last_script_node_pos = opcodes.size();
+            append_opcode(OScriptCompiledFunction::OPCODE_SCRIPT_NODE);
+            append(p_node);
+        }
         current_script_node_id = p_node;
     }
 }

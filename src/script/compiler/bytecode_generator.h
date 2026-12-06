@@ -92,6 +92,7 @@ class OScriptBytecodeGenerator : public OScriptCodeGenerator {
 
     int max_locals = 0;
     int current_script_node_id = -1;
+    int last_script_node_pos = -1;
     int instr_args_max = 0;
 
     #ifdef DEBUG_ENABLED
@@ -184,6 +185,7 @@ class OScriptBytecodeGenerator : public OScriptCodeGenerator {
 
     int address_of(const Address& p_address);
 
+    int get_code_position();
     void append_opcode(OScriptCompiledFunction::Opcode p_code);
     void append_opcode_and_argcount(OScriptCompiledFunction::Opcode p_code, int p_arg_count);
     void append(int p_code);
