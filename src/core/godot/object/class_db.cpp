@@ -75,11 +75,8 @@ int64_t GDE::ClassDB::get_integer_constant(const StringName& p_class_name, const
     return 0;
 }
 
-StringName GDE::ClassDB::get_integer_constant_enum(const StringName& p_class_name, const String& p_enum_name) {
-    if (GClassDB::class_has_enum(p_class_name, p_enum_name)) {
-        return GClassDB::class_get_integer_constant_enum(p_class_name, p_enum_name);
-    }
-    return {};
+StringName GDE::ClassDB::get_integer_constant_enum(const StringName& p_class_name, const String& p_constant_name) {
+    return GClassDB::class_get_integer_constant_enum(p_class_name, p_constant_name);
 }
 
 bool GDE::ClassDB::has_integer_constant(const StringName& p_class_name, const String& p_constant_name, bool p_no_inheritance) {
