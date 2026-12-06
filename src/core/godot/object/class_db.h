@@ -31,7 +31,7 @@ namespace GDE {
         static bool has_enum(const godot::StringName& p_class_name, const godot::String& p_enum_name, bool p_no_inheritance = false);
 
         static int64_t get_integer_constant(const godot::StringName& p_class_name, const godot::String& p_constant_name, bool& r_valid);
-        static godot::StringName get_integer_constant_enum(const godot::StringName& p_class_name, const godot::String& p_enum_name);
+        static godot::StringName get_integer_constant_enum(const godot::StringName& p_class_name, const godot::String& p_constant_name);
         static bool has_integer_constant(const godot::StringName& p_class_name, const godot::String& p_constant_name, bool p_no_inheritance = false);
 
         static bool get_method_info(const godot::StringName& p_class_name, const godot::StringName& p_method_name, godot::MethodInfo& r_info, bool p_no_inheritance = false, bool p_exclude_from_properties = false);
