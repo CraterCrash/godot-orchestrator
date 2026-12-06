@@ -3147,7 +3147,7 @@ OScriptParser::StatementResult OScriptParser::build_message_dialogue(const Ref<O
     await_node->to_await = the_signal;
     set_coroutine();
 
-    const String await_result = vformat("dialogue_%d_signal_result", p_script_node->get_id());
+    const String await_result = vformat("_dialogue_%d_signal_result", p_script_node->get_id());
     create_local_and_push(await_result, await_node);
 
     if (choice_count == 0) {
