@@ -1,0 +1,102 @@
+[orchestration type="OScript" format=4 uid="uid://c8gnbase01"]
+
+[obj type="OScriptFunction" id="OScriptFunction_ready"]
+guid = "4E5F6071-8293-4A4B-BCDE-F0123456789A"
+method = {
+"name": &"_ready",
+"flags": 8
+}
+id = 0
+
+[obj type="OScriptGraph" id="OScriptGraph_EventGraph"]
+graph_name = &"EventGraph"
+flags = 8
+nodes = Array[int]([0, 1, 2, 3])
+functions = Array[int]([0])
+
+[obj type="OScriptNodeEvent" id="OScriptNodeEvent_0"]
+function_id = "4E5F6071-8293-4A4B-BCDE-F0123456789A"
+id = 0
+size = Vector2(29, 41)
+position = Vector2(0, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_1"]
+variable_name = &"uv"
+id = 1
+size = Vector2(29, 41)
+position = Vector2(100, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "uv",
+"usage": 131078
+}])
+
+[obj type="OScriptNodeDecompose" id="OScriptNodeDecompose_2"]
+id = 2
+size = Vector2(29, 41)
+position = Vector2(200, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"type": 5,
+"flags": 10
+}, {
+"pin_name": &"x",
+"type": 3,
+"dir": 1,
+"flags": 2
+}, {
+"pin_name": &"y",
+"type": 3,
+"dir": 1,
+"flags": 2
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_3"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 3
+size = Vector2(29, 41)
+position = Vector2(300, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptVariable" id="OScriptVariable_uv"]
+name = "uv"
+category = "Default"
+classification = "type:Nil"
+default_value = 5
+
+[resource]
+base_type = &"Node"
+brief_description = "Reading a Vector2 member from an untyped value holding an int."
+variables = Array[OScriptVariable]([SubResource("OScriptVariable_uv")])
+functions = Array[OScriptFunction]([SubResource("OScriptFunction_ready")])
+connections = Array[int]([1, 0, 2, 0, 0, 0, 3, 0, 2, 0, 3, 1])
+nodes = Array[OScriptNode]([SubResource("OScriptNodeEvent_0"), SubResource("OScriptNodeVariableGet_1"), SubResource("OScriptNodeDecompose_2"), SubResource("OScriptNodeCallBuiltinFunction_3")])
+graphs = Array[OScriptGraph]([SubResource("OScriptGraph_EventGraph")])

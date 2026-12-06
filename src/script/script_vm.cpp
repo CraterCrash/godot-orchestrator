@@ -1409,7 +1409,15 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 const StringName *index = &global_names_ptr[indexname];
 
                 bool valid;
-                *dst = src->get_named(*index, valid);
+                if (likely(dst != src)) {
+                    // Deviation from GDScript: written straight into dst, like OPCODE_GET_KEYED.
+                    GDE::VariantInternal::destroy(dst);
+                    GDExtensionBool engine_valid = false;
+                    GDE_INTERFACE(variant_get_named)(src, index->_native_ptr(), dst, &engine_valid);
+                    valid = engine_valid;
+                } else {
+                    *dst = src->get_named(*index, valid);
+                }
                 #ifdef DEBUG_ENABLED
                 if (!valid) {
                     error_text = "Invalid access to property or key '" + String(*index) + "' on a base object of type '" + _get_var_type(src) + "'.";
@@ -3224,7 +3232,15 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     ip = jumpto;
                 } else {
                     GET_VARIANT_PTR(iterator, 2);
-                    *iterator = container->iter_get(*counter, valid);
+                    if (likely(iterator != container && iterator != counter)) {
+                        // Deviation from GDScript: written straight into the iterator, like OPCODE_GET_KEYED.
+                        GDE::VariantInternal::destroy(iterator);
+                        GDExtensionBool engine_valid = false;
+                        GDE_INTERFACE(variant_iter_get)(container, counter, iterator, &engine_valid);
+                        valid = engine_valid;
+                    } else {
+                        *iterator = container->iter_get(*counter, valid);
+                    }
                     #ifdef DEBUG_ENABLED
                     if (!valid) {
                         error_text = "Unable to obtain iterator object of type '" + Variant::get_type_name(container->get_type()) + "'.";
@@ -3638,7 +3654,15 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     ip = jumpto;
                 } else {
                     GET_VARIANT_PTR(iterator, 2);
-                    *iterator = container->iter_get(*counter, valid);
+                    if (likely(iterator != container && iterator != counter)) {
+                        // Deviation from GDScript: written straight into the iterator, like OPCODE_GET_KEYED.
+                        GDE::VariantInternal::destroy(iterator);
+                        GDExtensionBool engine_valid = false;
+                        GDE_INTERFACE(variant_iter_get)(container, counter, iterator, &engine_valid);
+                        valid = engine_valid;
+                    } else {
+                        *iterator = container->iter_get(*counter, valid);
+                    }
 
                     #ifdef DEBUG_ENABLED
                     if (!valid) {
