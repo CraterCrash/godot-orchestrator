@@ -1,4 +1,4 @@
-[orchestration type="OScript" format=3 uid="uid://bvc44327ha4lf"]
+[orchestration type="OScript" format=5 uid="uid://bvc44327ha4lf"]
 
 [obj type="OScriptFunction" id="OScriptFunction_0w1iy"]
 guid = "73F97A0E-9DFA-4E67-975E-1891E54657F2"
@@ -70,7 +70,7 @@ guid = "C24E5D4D-DEB3-4051-BCE3-399F3A032461"
 method = {
 "name": &"_set_mouse_visible",
 "args": [{
-"name": &"position",
+"name": &"mouse_pos",
 "type": 5
 }]
 }
@@ -83,7 +83,7 @@ guid = "3BE35F21-2DD0-44BA-9528-1A6397C8A2CF"
 method = {
 "name": &"_set_mouse_captured",
 "args": [{
-"name": &"position",
+"name": &"mouse_pos",
 "type": 5
 }]
 }
@@ -108,7 +108,7 @@ description = "Rotates the camera in an orbit pattern."
 graph_name = &"EventGraph"
 offset = Vector2(1416.18994140625, 417.75)
 flags = 8
-nodes = Array[int]([0, 1, 2, 7, 8, 9, 10, 11, 19, 21, 48, 49, 50, 51, 52, 54, 72, 73, 74, 75, 76, 77, 78, 79, 80, 82, 83, 84, 85, 86, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 106, 114, 120, 126, 146, 147, 148, 149])
+nodes = Array[int]([0, 1, 2, 7, 8, 9, 10, 11, 19, 21, 48, 49, 50, 51, 52, 54, 72, 73, 74, 75, 76, 77, 78, 79, 80, 82, 83, 84, 85, 86, 91, 92, 93, 94, 95, 96, 97, 98, 99, 106, 114, 120, 126, 146, 147, 148, 149, 153])
 functions = Array[int]([0, 72, 94])
 
 [obj type="OScriptGraph" id="OScriptGraph_iu50b"]
@@ -136,28 +136,28 @@ functions = Array[int]([108])
 graph_name = &"_set_mouse_visible"
 offset = Vector2(-1180, -382.25)
 flags = 22
-nodes = Array[int]([115, 116, 117, 118, 119, 150])
+nodes = Array[int]([115, 116, 119, 151, 152, 154])
 functions = Array[int]([115])
 
 [obj type="OScriptGraph" id="OScriptGraph_robkh"]
 graph_name = &"_set_mouse_captured"
 offset = Vector2(-860, -342.25)
 flags = 22
-nodes = Array[int]([121, 122, 123, 124, 125])
+nodes = Array[int]([121, 122, 123, 155])
 functions = Array[int]([121])
 
 [obj type="OScriptGraph" id="OScriptGraph_53uuf"]
 graph_name = &"_camera_orbit_target"
 offset = Vector2(-860, -342.25)
 flags = 22
-nodes = Array[int]([127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145])
+nodes = Array[int]([127, 129, 130, 131, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 145])
 functions = Array[int]([127])
 
 [obj type="OScriptNodeEvent" id="OScriptNodeEvent_xi250"]
 function_id = "73F97A0E-9DFA-4E67-975E-1891E54657F2"
 id = 0
 size = Vector2(212, 96)
-position = Vector2(-360, 320)
+position = Vector2(-440, 420)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecOut",
 "dir": 1,
@@ -175,8 +175,8 @@ pin_data = Array[Dictionary]([{
 [obj type="OScriptNodeTypeCast" id="OScriptNodeTypeCast_7qgik"]
 type = "InputEventMouseButton"
 id = 1
-size = Vector2(333, 126)
-position = Vector2(120, 300)
+size = Vector2(341, 126)
+position = Vector2(160, 220)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 4
@@ -205,8 +205,8 @@ pin_data = Array[Dictionary]([{
 [obj type="OScriptNodeTypeCast" id="OScriptNodeTypeCast_myp0g"]
 type = "InputEventMouseMotion"
 id = 2
-size = Vector2(336, 126)
-position = Vector2(120, 560)
+size = Vector2(344, 126)
+position = Vector2(160, 660)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 4
@@ -245,8 +245,8 @@ property = {
 "usage": 6
 }
 id = 7
-size = Vector2(341, 66)
-position = Vector2(120, 20)
+size = Vector2(349, 66)
+position = Vector2(680, 260)
 pin_data = Array[Dictionary]([{
 "pin_name": &"target",
 "type": 24,
@@ -263,7 +263,7 @@ pin_data = Array[Dictionary]([{
 [obj type="OScriptNodeSwitchEnum" id="OScriptNodeSwitchEnum_1bhc7"]
 id = 8
 size = Vector2(217, 336)
-position = Vector2(520, 20)
+position = Vector2(680, -100)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 516,
@@ -349,8 +349,8 @@ property = {
 "usage": 6
 }
 id = 9
-size = Vector2(309, 66)
-position = Vector2(840, 360)
+size = Vector2(317, 66)
+position = Vector2(680, 340)
 pin_data = Array[Dictionary]([{
 "pin_name": &"target",
 "type": 24,
@@ -366,8 +366,8 @@ pin_data = Array[Dictionary]([{
 
 [obj type="OScriptNodeBranch" id="OScriptNodeBranch_gg5kj"]
 id = 10
-size = Vector2(213.00100708007813, 93)
-position = Vector2(1220, 40)
+size = Vector2(186, 96)
+position = Vector2(1380, -40)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 516,
@@ -400,8 +400,8 @@ property = {
 "usage": 6
 }
 id = 11
-size = Vector2(355, 66)
-position = Vector2(840, 440)
+size = Vector2(363, 66)
+position = Vector2(680, 420)
 pin_data = Array[Dictionary]([{
 "pin_name": &"target",
 "type": 24,
@@ -418,8 +418,8 @@ pin_data = Array[Dictionary]([{
 
 [obj type="OScriptNodeBranch" id="OScriptNodeBranch_4u7hy"]
 id = 19
-size = Vector2(178, 96)
-position = Vector2(1500, 180)
+size = Vector2(186, 96)
+position = Vector2(1680, 160)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 516,
@@ -442,7 +442,7 @@ pin_data = Array[Dictionary]([{
 variable_name = &"_capture_position"
 id = 21
 size = Vector2(203, 66)
-position = Vector2(1760, 300)
+position = Vector2(1940, 280)
 pin_data = Array[Dictionary]([{
 "pin_name": &"value",
 "type": 5,
@@ -838,7 +838,7 @@ function_name = &"_handle_zoom_in"
 flags = 8
 id = 48
 size = Vector2(164, 66)
-position = Vector2(840, 140)
+position = Vector2(1000, 20)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 4
@@ -854,7 +854,7 @@ function_name = &"_handle_zoom_out"
 flags = 8
 id = 49
 size = Vector2(173, 66)
-position = Vector2(840, 220)
+position = Vector2(1000, 100)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 4
@@ -868,7 +868,7 @@ pin_data = Array[Dictionary]([{
 singleton = "Input"
 id = 50
 size = Vector2(119, 66)
-position = Vector2(340, 480)
+position = Vector2(620, 720)
 pin_data = Array[Dictionary]([{
 "pin_name": &"singleton",
 "type": 24,
@@ -899,13 +899,9 @@ method = {
 chain = false
 id = 51
 size = Vector2(227, 126)
-position = Vector2(540, 540)
+position = Vector2(780, 660)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
-"flags": 4
-}, {
-"pin_name": &"ExecOut",
-"dir": 1,
 "flags": 4
 }, {
 "pin_name": &"target",
@@ -921,6 +917,10 @@ pin_data = Array[Dictionary]([{
 "dv": 1,
 "usage": 65542
 }, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
 "pin_name": &"return_value",
 "type": 1,
 "dir": 1,
@@ -929,8 +929,8 @@ pin_data = Array[Dictionary]([{
 
 [obj type="OScriptNodeBranch" id="OScriptNodeBranch_1y4nn"]
 id = 52
-size = Vector2(178, 96)
-position = Vector2(840, 540)
+size = Vector2(186, 96)
+position = Vector2(1180, 660)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 516,
@@ -963,8 +963,8 @@ property = {
 "usage": 6
 }
 id = 54
-size = Vector2(311, 66)
-position = Vector2(540, 760)
+size = Vector2(319, 66)
+position = Vector2(620, 900)
 pin_data = Array[Dictionary]([{
 "pin_name": &"target",
 "type": 24,
@@ -1000,7 +1000,7 @@ node_path = NodePath("SpringArm3D")
 target_class_name = "SpringArm3D"
 id = 73
 size = Vector2(164, 66)
-position = Vector2(-300, -900)
+position = Vector2(-360, -940)
 pin_data = Array[Dictionary]([{
 "pin_name": &"SpringArm3D",
 "type": 24,
@@ -1022,8 +1022,8 @@ method = {
 }
 chain = false
 id = 74
-size = Vector2(186, 66)
-position = Vector2(-320, -820)
+size = Vector2(193, 66)
+position = Vector2(-360, -840)
 pin_data = Array[Dictionary]([{
 "pin_name": &"target",
 "type": 24,
@@ -1052,7 +1052,7 @@ property = {
 }
 id = 75
 size = Vector2(176, 126)
-position = Vector2(640, -900)
+position = Vector2(280, -1000)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 4
@@ -1087,8 +1087,8 @@ property = {
 "usage": 6
 }
 id = 76
-size = Vector2(277, 66)
-position = Vector2(279.00030517578125, -760)
+size = Vector2(285, 66)
+position = Vector2(280, -800)
 pin_data = Array[Dictionary]([{
 "pin_name": &"target",
 "type": 24,
@@ -1122,8 +1122,8 @@ method = {
 }]
 }
 id = 77
-size = Vector2(143, 126)
-position = Vector2(640, -700)
+size = Vector2(150, 126)
+position = Vector2(620, -760)
 pin_data = Array[Dictionary]([{
 "pin_name": &"from",
 "type": 3,
@@ -1147,7 +1147,7 @@ pin_data = Array[Dictionary]([{
 variable_name = &"current_zoom"
 id = 78
 size = Vector2(176, 66)
-position = Vector2(380, -680)
+position = Vector2(280, -720)
 pin_data = Array[Dictionary]([{
 "pin_name": &"value",
 "type": 3,
@@ -1179,7 +1179,7 @@ right_type = 3
 right_type_name = &"float"
 return_type = 3
 id = 80
-size = Vector2(145, 96)
+size = Vector2(153, 96)
 position = Vector2(-80, -640)
 pin_data = Array[Dictionary]([{
 "pin_name": &"a",
@@ -1211,7 +1211,7 @@ property = {
 }
 id = 82
 size = Vector2(176, 126)
-position = Vector2(900, -820)
+position = Vector2(840, -900)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 4
@@ -1235,7 +1235,7 @@ pin_data = Array[Dictionary]([{
 [obj type="OScriptNodeVariableSet" id="OScriptNodeVariableSet_lase6"]
 variable_name = &"current_y_offset"
 id = 83
-size = Vector2(201, 96)
+size = Vector2(208, 96)
 position = Vector2(1120, -680)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
@@ -1275,8 +1275,8 @@ method = {
 }]
 }
 id = 84
-size = Vector2(143, 126)
-position = Vector2(300, -520)
+size = Vector2(150, 126)
+position = Vector2(1120, -560)
 pin_data = Array[Dictionary]([{
 "pin_name": &"from",
 "type": 3,
@@ -1300,7 +1300,7 @@ pin_data = Array[Dictionary]([{
 variable_name = &"current_y_offset"
 id = 85
 size = Vector2(191, 66)
-position = Vector2(300, -380)
+position = Vector2(800, -640)
 pin_data = Array[Dictionary]([{
 "pin_name": &"value",
 "type": 3,
@@ -1324,7 +1324,7 @@ method = {
 }
 chain = false
 id = 86
-size = Vector2(167, 66)
+size = Vector2(175, 66)
 position = Vector2(1360, -520)
 pin_data = Array[Dictionary]([{
 "pin_name": &"target",
@@ -1341,60 +1341,18 @@ pin_data = Array[Dictionary]([{
 "target_class": "Node"
 }])
 
-[obj type="OScriptNodeDecompose" id="OScriptNodeDecompose_p4rgf"]
-id = 89
-size = Vector2(187, 96)
-position = Vector2(1700, -280)
-pin_data = Array[Dictionary]([{
-"pin_name": &"value",
-"type": 18,
-"flags": 10
-}, {
-"pin_name": &"basis",
-"type": 17,
-"dir": 1,
-"flags": 2
-}, {
-"pin_name": &"origin",
-"type": 9,
-"dir": 1,
-"flags": 2
-}])
-
-[obj type="OScriptNodeCompose" id="OScriptNodeCompose_42h7t"]
-id = 90
-size = Vector2(181, 130)
-position = Vector2(1700, -520)
-pin_data = Array[Dictionary]([{
-"pin_name": &"x",
-"type": 3,
-"flags": 2
-}, {
-"pin_name": &"y",
-"type": 3,
-"flags": 2
-}, {
-"pin_name": &"z",
-"type": 3,
-"flags": 2
-}, {
-"pin_name": &"value",
-"type": 9,
-"dir": 1,
-"flags": 2
-}])
-
 [obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_ymc55"]
 variable_name = &"current_y_offset"
 id = 91
 size = Vector2(191, 66)
-position = Vector2(1700, -600)
+position = Vector2(1680, -580)
 pin_data = Array[Dictionary]([{
 "pin_name": &"value",
 "type": 3,
 "dir": 1,
 "flags": 2050,
-"label": "current_y_offset"
+"label": "current_y_offset",
+"dv": 0.0
 }])
 
 [obj type="OScriptNodeOperator" id="OScriptNodeOperator_o3hsu"]
@@ -1407,12 +1365,26 @@ right_type = 9
 right_type_name = &"Vector3"
 return_type = 9
 id = 92
-size = Vector2(145, 96)
-position = Vector2(1960, -440)
+size = Vector2(205, 160)
+position = Vector2(2000, -580)
 pin_data = Array[Dictionary]([{
 "pin_name": &"a",
 "type": 9,
+"flags": 2,
+"split": [{
+"pin_name": &"a.x",
+"type": 3,
 "flags": 2
+}, {
+"pin_name": &"a.y",
+"type": 3,
+"flags": 2,
+"dv": 0.0
+}, {
+"pin_name": &"a.z",
+"type": 3,
+"flags": 2
+}]
 }, {
 "pin_name": &"b",
 "type": 9,
@@ -1437,7 +1409,7 @@ property = {
 }
 id = 93
 size = Vector2(177, 96)
-position = Vector2(2160, -680)
+position = Vector2(2280, -680)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 4
@@ -1643,8 +1615,8 @@ pin_data = Array[Dictionary]([{
 [obj type="OScriptNodeGlobalConstant" id="OScriptNodeGlobalConstant_ho12d"]
 constant = &"MOUSE_BUTTON_LEFT"
 id = 106
-size = Vector2(214, 66)
-position = Vector2(540, 680)
+size = Vector2(218, 66)
+position = Vector2(780, 800)
 pin_data = Array[Dictionary]([{
 "pin_name": &"constant",
 "type": 2,
@@ -1670,7 +1642,7 @@ pin_data = Array[Dictionary]([{
 function_id = "93BAA331-ABC4-4A2C-B873-5643395F4868"
 id = 109
 size = Vector2(161, 96)
-position = Vector2(140, 0)
+position = Vector2(520, 0)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 4
@@ -1678,18 +1650,13 @@ pin_data = Array[Dictionary]([{
 "pin_name": &"return_value",
 "type": 1,
 "flags": 2
-}, {
-"pin_name": &"return_out",
-"type": 1,
-"dir": 1,
-"flags": 34
 }])
 
 [obj type="OScriptNodeEngineSingleton" id="OScriptNodeEngineSingleton_mlbae"]
 singleton = "Input"
 id = 110
 size = Vector2(119, 66)
-position = Vector2(-280, 120)
+position = Vector2(-100, 80)
 pin_data = Array[Dictionary]([{
 "pin_name": &"singleton",
 "type": 24,
@@ -1713,7 +1680,7 @@ property = {
 }
 id = 111
 size = Vector2(217, 66)
-position = Vector2(-120, 120)
+position = Vector2(60, 80)
 pin_data = Array[Dictionary]([{
 "pin_name": &"target",
 "type": 24,
@@ -1737,7 +1704,7 @@ right_type_name = &"int"
 return_type = 1
 id = 112
 size = Vector2(145, 96)
-position = Vector2(140, 120)
+position = Vector2(320, 80)
 pin_data = Array[Dictionary]([{
 "pin_name": &"a",
 "type": 2,
@@ -1757,7 +1724,7 @@ pin_data = Array[Dictionary]([{
 constant = "MOUSE_MODE_CAPTURED"
 id = 113
 size = Vector2(281, 66)
-position = Vector2(140, 240)
+position = Vector2(320, 200)
 pin_data = Array[Dictionary]([{
 "pin_name": &"constant",
 "type": 2,
@@ -1774,7 +1741,7 @@ function_name = &"_is_mouse_captured"
 flags = 8
 id = 114
 size = Vector2(186, 66)
-position = Vector2(1500, 300)
+position = Vector2(1680, 280)
 pin_data = Array[Dictionary]([{
 "pin_name": &"return_value",
 "type": 1,
@@ -1786,13 +1753,13 @@ pin_data = Array[Dictionary]([{
 function_id = "C24E5D4D-DEB3-4051-BCE3-399F3A032461"
 id = 115
 size = Vector2(177, 96)
-position = Vector2(-320, -40)
+position = Vector2(-1000, -60)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecOut",
 "dir": 1,
 "flags": 4
 }, {
-"pin_name": &"position",
+"pin_name": &"mouse_pos",
 "type": 5,
 "dir": 1,
 "flags": 2
@@ -1802,7 +1769,7 @@ pin_data = Array[Dictionary]([{
 singleton = "Input"
 id = 116
 size = Vector2(119, 66)
-position = Vector2(-260, -200)
+position = Vector2(-760, 0)
 pin_data = Array[Dictionary]([{
 "pin_name": &"singleton",
 "type": 24,
@@ -1810,55 +1777,6 @@ pin_data = Array[Dictionary]([{
 "flags": 2050,
 "label": "Input",
 "target_class": "Input"
-}])
-
-[obj type="OScriptNodePropertySet" id="OScriptNodePropertySet_frgwo"]
-mode = 1
-target_class = &"Input"
-property_name = &"mouse_mode"
-property = {
-"name": &"mouse_mode",
-"type": 2,
-"class_name": &"",
-"hint": 0,
-"hint_string": "",
-"usage": 6
-}
-id = 117
-size = Vector2(169, 126)
-position = Vector2(-80, -120)
-pin_data = Array[Dictionary]([{
-"pin_name": &"ExecIn",
-"flags": 4
-}, {
-"pin_name": &"target",
-"type": 24,
-"flags": 2050,
-"label": "Input",
-"target_class": "Input"
-}, {
-"pin_name": &"mouse_mode",
-"type": 2,
-"flags": 2
-}, {
-"pin_name": &"ExecOut",
-"dir": 1,
-"flags": 4
-}])
-
-[obj type="OScriptNodeSingletonConstant" id="OScriptNodeSingletonConstant_4xid4"]
-constant = "MOUSE_MODE_VISIBLE"
-id = 118
-size = Vector2(262, 66)
-position = Vector2(-400, -120)
-pin_data = Array[Dictionary]([{
-"pin_name": &"constant",
-"type": 2,
-"dir": 1,
-"flags": 33556482,
-"label": "Input::MOUSE_MODE_VISIBLE",
-"target_class": "Input.MouseMode",
-"usage": 65542
 }])
 
 [obj type="OScriptNodeCallMemberFunction" id="OScriptNodeCallMemberFunction_g5fca"]
@@ -1876,13 +1794,9 @@ method = {
 chain = false
 id = 119
 size = Vector2(140, 126)
-position = Vector2(140, -40)
+position = Vector2(-220, -60)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
-"flags": 4
-}, {
-"pin_name": &"ExecOut",
-"dir": 1,
 "flags": 4
 }, {
 "pin_name": &"target",
@@ -1893,7 +1807,12 @@ pin_data = Array[Dictionary]([{
 }, {
 "pin_name": &"position",
 "type": 5,
-"flags": 2
+"flags": 2,
+"dv": Vector2(0, 0)
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
 }])
 
 [obj type="OScriptNodeCallScriptFunction" id="OScriptNodeCallScriptFunction_25xym"]
@@ -1901,19 +1820,19 @@ guid = "C24E5D4D-DEB3-4051-BCE3-399F3A032461"
 function_name = &"_set_mouse_visible"
 flags = 8
 id = 120
-size = Vector2(193.0050048828125, 93)
-position = Vector2(1760, 180)
+size = Vector2(177, 96)
+position = Vector2(1940, 160)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 4
 }, {
+"pin_name": &"mouse_pos",
+"type": 5,
+"flags": 2
+}, {
 "pin_name": &"ExecOut",
 "dir": 1,
 "flags": 4
-}, {
-"pin_name": &"position",
-"type": 5,
-"flags": 2
 }])
 
 [obj type="OScriptNodeFunctionEntry" id="OScriptNodeFunctionEntry_0huli"]
@@ -1926,7 +1845,7 @@ pin_data = Array[Dictionary]([{
 "dir": 1,
 "flags": 4
 }, {
-"pin_name": &"position",
+"pin_name": &"mouse_pos",
 "type": 5,
 "dir": 1,
 "flags": 2
@@ -1970,79 +1889,31 @@ pin_data = Array[Dictionary]([{
 "target_class": "Input"
 }])
 
-[obj type="OScriptNodePropertySet" id="OScriptNodePropertySet_4du3g"]
-mode = 1
-target_class = &"Input"
-property_name = &"mouse_mode"
-property = {
-"name": &"mouse_mode",
-"type": 2,
-"class_name": &"",
-"hint": 0,
-"hint_string": "",
-"usage": 6
-}
-id = 124
-size = Vector2(169, 126)
-position = Vector2(240, -20)
-pin_data = Array[Dictionary]([{
-"pin_name": &"ExecIn",
-"flags": 4
-}, {
-"pin_name": &"target",
-"type": 24,
-"flags": 2050,
-"label": "Input",
-"target_class": "Input"
-}, {
-"pin_name": &"mouse_mode",
-"type": 2,
-"flags": 2
-}, {
-"pin_name": &"ExecOut",
-"dir": 1,
-"flags": 4
-}])
-
-[obj type="OScriptNodeSingletonConstant" id="OScriptNodeSingletonConstant_jsjgm"]
-constant = "MOUSE_MODE_CAPTURED"
-id = 125
-size = Vector2(293, 56)
-position = Vector2(240, 120)
-pin_data = Array[Dictionary]([{
-"pin_name": &"constant",
-"type": 2,
-"dir": 1,
-"flags": 33556482,
-"label": "Input::MOUSE_MODE_CAPTURED",
-"target_class": "Input.MouseMode",
-"usage": 65542
-}])
-
 [obj type="OScriptNodeCallScriptFunction" id="OScriptNodeCallScriptFunction_2q76e"]
 guid = "3BE35F21-2DD0-44BA-9528-1A6397C8A2CF"
 function_name = &"_set_mouse_captured"
 flags = 8
 id = 126
 size = Vector2(194, 96)
-position = Vector2(1500, 40)
+position = Vector2(1680, 20)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 4
 }, {
+"pin_name": &"mouse_pos",
+"type": 5,
+"flags": 2
+}, {
 "pin_name": &"ExecOut",
 "dir": 1,
 "flags": 4
-}, {
-"pin_name": &"position",
-"type": 5,
-"flags": 2
 }])
 
 [obj type="OScriptNodeFunctionEntry" id="OScriptNodeFunctionEntry_ermii"]
 function_id = "0A825B5C-9A38-4A60-924C-F4B93D25FDCF"
 id = 127
 size = Vector2(193, 96)
+position = Vector2(-60, 0)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecOut",
 "dir": 1,
@@ -2051,27 +1922,20 @@ pin_data = Array[Dictionary]([{
 "pin_name": &"relative_motion",
 "type": 5,
 "dir": 1,
-"flags": 2
-}])
-
-[obj type="OScriptNodeDecompose" id="OScriptNodeDecompose_tn1es"]
-id = 128
-size = Vector2(151, 96)
-position = Vector2(240, 100)
-pin_data = Array[Dictionary]([{
-"pin_name": &"value",
-"type": 5,
-"flags": 10
-}, {
-"pin_name": &"x",
+"flags": 2,
+"split": [{
+"pin_name": &"relative_motion.x",
 "type": 3,
 "dir": 1,
-"flags": 2
+"flags": 2,
+"dv": 0.0
 }, {
-"pin_name": &"y",
+"pin_name": &"relative_motion.y",
 "type": 3,
 "dir": 1,
-"flags": 2
+"flags": 2,
+"dv": 0.0
+}]
 }])
 
 [obj type="OScriptNodeOperator" id="OScriptNodeOperator_1keil"]
@@ -2127,7 +1991,7 @@ property = {
 }
 id = 131
 size = Vector2(180, 66)
-position = Vector2(12.999755859375, -100)
+position = Vector2(220, -100)
 pin_data = Array[Dictionary]([{
 "pin_name": &"rotation",
 "type": 9,
@@ -2135,32 +1999,26 @@ pin_data = Array[Dictionary]([{
 "flags": 2,
 "hint": 1,
 "hint_string": "-360,360,0.1,or_less,or_greater,radians_as_degrees",
-"usage": 4
-}])
-
-[obj type="OScriptNodeDecompose" id="OScriptNodeDecompose_sbd4d"]
-id = 132
-size = Vector2(151, 126)
-position = Vector2(240, -100)
-pin_data = Array[Dictionary]([{
-"pin_name": &"value",
-"type": 9,
-"flags": 10
-}, {
-"pin_name": &"x",
+"usage": 4,
+"split": [{
+"pin_name": &"rotation.x",
 "type": 3,
 "dir": 1,
-"flags": 2
+"flags": 2,
+"dv": 0.0
 }, {
-"pin_name": &"y",
+"pin_name": &"rotation.y",
 "type": 3,
 "dir": 1,
-"flags": 2
+"flags": 2,
+"dv": 0.0
 }, {
-"pin_name": &"z",
+"pin_name": &"rotation.z",
 "type": 3,
 "dir": 1,
-"flags": 2
+"flags": 2,
+"dv": 0.0
+}]
 }])
 
 [obj type="OScriptNodeOperator" id="OScriptNodeOperator_xdy6f"]
@@ -2241,7 +2099,7 @@ right_type_name = &"float"
 return_type = 3
 id = 135
 size = Vector2(145, 96)
-position = Vector2(480, 160)
+position = Vector2(500, 180)
 pin_data = Array[Dictionary]([{
 "pin_name": &"a",
 "type": 3,
@@ -2261,7 +2119,7 @@ pin_data = Array[Dictionary]([{
 variable_name = &"horizontal_sensitivity"
 id = 136
 size = Vector2(229, 66)
-position = Vector2(480, 280)
+position = Vector2(500, 300)
 pin_data = Array[Dictionary]([{
 "pin_name": &"value",
 "type": 3,
@@ -2281,7 +2139,7 @@ right_type_name = &"float"
 return_type = 3
 id = 137
 size = Vector2(145, 96)
-position = Vector2(700, 80)
+position = Vector2(720, 140)
 pin_data = Array[Dictionary]([{
 "pin_name": &"a",
 "type": 3,
@@ -2301,7 +2159,7 @@ pin_data = Array[Dictionary]([{
 constant = "TAU"
 id = 138
 size = Vector2(171, 66)
-position = Vector2(880, 220)
+position = Vector2(920, 280)
 pin_data = Array[Dictionary]([{
 "pin_name": &"constant",
 "type": 3,
@@ -2330,7 +2188,7 @@ method = {
 }
 id = 139
 size = Vector2(160, 128)
-position = Vector2(880, 80)
+position = Vector2(920, 140)
 pin_data = Array[Dictionary]([{
 "pin_name": &"value",
 "type": 3,
@@ -2428,29 +2286,6 @@ pin_data = Array[Dictionary]([{
 "flags": 1026
 }])
 
-[obj type="OScriptNodeComposeFrom" id="OScriptNodeComposeFrom_si6a1"]
-id = 144
-size = Vector2(149, 126)
-position = Vector2(1140, -100)
-pin_data = Array[Dictionary]([{
-"pin_name": &"x",
-"type": 3,
-"flags": 2
-}, {
-"pin_name": &"y",
-"type": 3,
-"flags": 2
-}, {
-"pin_name": &"z",
-"type": 3,
-"flags": 2
-}, {
-"pin_name": &"value",
-"type": 9,
-"dir": 1,
-"flags": 2
-}])
-
 [obj type="OScriptNodePropertySet" id="OScriptNodePropertySet_0x2me"]
 property_name = &"rotation"
 property_hint = "-360,360,0.1,or_less,or_greater,radians_as_degrees"
@@ -2464,7 +2299,7 @@ property = {
 }
 id = 145
 size = Vector2(179, 96)
-position = Vector2(1340, 0)
+position = Vector2(1280, 0)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 4
@@ -2474,7 +2309,23 @@ pin_data = Array[Dictionary]([{
 "flags": 2,
 "hint": 1,
 "hint_string": "-360,360,0.1,or_less,or_greater,radians_as_degrees",
-"usage": 4
+"usage": 4,
+"split": [{
+"pin_name": &"rotation.x",
+"type": 3,
+"flags": 2,
+"dv": 0.0
+}, {
+"pin_name": &"rotation.y",
+"type": 3,
+"flags": 2,
+"dv": 0.0
+}, {
+"pin_name": &"rotation.z",
+"type": 3,
+"flags": 2,
+"dv": 0.0
+}]
 }, {
 "pin_name": &"ExecOut",
 "dir": 1,
@@ -2487,24 +2338,24 @@ function_name = &"_camera_orbit_target"
 flags = 8
 id = 146
 size = Vector2(193, 96)
-position = Vector2(1080, 540)
+position = Vector2(1440, 740)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
-"flags": 4
-}, {
-"pin_name": &"ExecOut",
-"dir": 1,
 "flags": 4
 }, {
 "pin_name": &"relative_motion",
 "type": 5,
 "flags": 2
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
 }])
 
 [obj type="OScriptNodeSequence" id="OScriptNodeSequence_354ug"]
 id = 147
 size = Vector2(122, 127)
-position = Vector2(-100, 240)
+position = Vector2(-40, 420)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 4
@@ -2521,7 +2372,7 @@ pin_data = Array[Dictionary]([{
 [obj type="OScriptNodeTypeCast" id="OScriptNodeTypeCast_bkkmy"]
 type = "Node3D"
 id = 148
-size = Vector2(227, 126)
+size = Vector2(235, 126)
 position = Vector2(1360, -680)
 pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
@@ -2563,7 +2414,7 @@ method = {
 chain = false
 id = 149
 size = Vector2(201, 66)
-position = Vector2(1700, -360)
+position = Vector2(1680, -500)
 pin_data = Array[Dictionary]([{
 "pin_name": &"target",
 "type": 24,
@@ -2574,129 +2425,317 @@ pin_data = Array[Dictionary]([{
 "pin_name": &"return_value",
 "type": 18,
 "dir": 1,
-"flags": 1026
+"flags": 1026,
+"split": [{
+"pin_name": &"return_value.basis",
+"type": 17,
+"dir": 1,
+"flags": 2
+}, {
+"pin_name": &"return_value.origin",
+"type": 9,
+"dir": 1,
+"flags": 2,
+"dv": Vector3(0, 0, 0)
+}]
 }])
 
-[obj type="OScriptNodeEngineSingleton" id="OScriptNodeEngineSingleton_s2jmu"]
-singleton = "Input"
-id = 150
-size = Vector2(119, 66)
-position = Vector2(140, 100)
+[obj type="OScriptNodeReroute" id="OScriptNodeReroute_llhiu"]
+reroute_type = 1
+id = 151
+position = Vector2(-780, 100)
 pin_data = Array[Dictionary]([{
-"pin_name": &"singleton",
-"type": 24,
+"pin_name": &"input",
+"type": 5,
+"flags": 1034
+}, {
+"pin_name": &"output",
+"type": 5,
 "dir": 1,
+"flags": 1034,
+"dv": Vector2(0, 0)
+}])
+
+[obj type="OScriptNodeReroute" id="OScriptNodeReroute_22fvy"]
+reroute_type = 1
+id = 152
+position = Vector2(-300, 100)
+pin_data = Array[Dictionary]([{
+"pin_name": &"input",
+"type": 5,
+"flags": 1034
+}, {
+"pin_name": &"output",
+"type": 5,
+"dir": 1,
+"flags": 1034
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_xxmwg"]
+variable_name = &"_camera_y_offset"
+id = 153
+position = Vector2(800, -560)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"type": 3,
+"dir": 1,
+"flags": 2050,
+"label": "_camera_y_offset",
+"dv": 0.0,
+"usage": 4102
+}])
+
+[obj type="OScriptNodeCallMemberFunction" id="OScriptNodeCallMemberFunction_6sjs0"]
+function_name = &"set_mouse_mode"
+target_class_name = "Input"
+target_type = 24
+flags = 512
+method = {
+"name": &"set_mouse_mode",
+"args": [{
+"name": &"mode",
+"type": 2,
+"class_name": &"Input.MouseMode",
+"usage": 65542
+}]
+}
+chain = true
+id = 154
+size = Vector2(215, 161)
+position = Vector2(-600, -60)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"target",
+"type": 24,
 "flags": 2050,
 "label": "Input",
 "target_class": "Input"
+}, {
+"pin_name": &"mode",
+"type": 2,
+"flags": 33554434,
+"target_class": "Input.MouseMode",
+"usage": 65542
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"return_target",
+"type": 24,
+"dir": 1,
+"flags": 2,
+"label": "Target",
+"target_class": "Input"
+}])
+
+[obj type="OScriptNodeCallMemberFunction" id="OScriptNodeCallMemberFunction_4iq3x"]
+function_name = &"set_mouse_mode"
+target_class_name = "Input"
+target_type = 24
+flags = 512
+method = {
+"name": &"set_mouse_mode",
+"args": [{
+"name": &"mode",
+"type": 2,
+"class_name": &"Input.MouseMode",
+"usage": 65542
+}]
+}
+chain = false
+id = 155
+size = Vector2(215, 161)
+position = Vector2(220, -20)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"target",
+"type": 24,
+"flags": 2050,
+"label": "Input",
+"target_class": "Input"
+}, {
+"pin_name": &"mode",
+"type": 2,
+"flags": 33554434,
+"target_class": "Input.MouseMode",
+"dv": 2,
+"usage": 65542
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
 }])
 
 [obj type="OScriptVariable" id="OScriptVariable_qbh2o"]
 name = "_capture_position"
-classification = "type:Vector2"
-type = 5
+info = {
+"name": &"_capture_position",
+"type": 5,
+"usage": 4102
+}
 default_value = Vector2(0.5, 0.5)
 description = "The position the mouse was captured just before a pan operation occurs. This allows using the mouse to rotate left, right, up, or down, without the mouse leaving the game window."
 
 [obj type="OScriptVariable" id="OScriptVariable_rj0ic"]
 name = "_camera_y_offset"
-classification = "type:float"
-type = 3
+info = {
+"name": &"_camera_y_offset",
+"type": 3,
+"usage": 4102
+}
 default_value = 2.5
 description = "The Y-axis offset of the camera."
 
 [obj type="OScriptVariable" id="OScriptVariable_5bn8d"]
 name = "horizontal_sensitivity"
 category = "Sensitivity"
-exported = true
-classification = "type:float"
-type = 3
+info = {
+"name": &"horizontal_sensitivity",
+"type": 3,
+"usage": 4102
+}
 default_value = 0.002
 description = "The horizontal sensitivity for rotation."
+annotations = [{
+"name": &"@export"
+}]
 
 [obj type="OScriptVariable" id="OScriptVariable_tlc41"]
 name = "current_zoom"
 category = "Zoom"
-classification = "type:float"
-type = 3
+info = {
+"name": &"current_zoom",
+"type": 3,
+"usage": 4102
+}
 default_value = 0.0
 description = "The current zoom position."
 
 [obj type="OScriptVariable" id="OScriptVariable_dp4gr"]
 name = "max_zoom"
 category = "Zoom"
-exported = true
-classification = "type:float"
-type = 3
+info = {
+"name": &"max_zoom",
+"type": 3,
+"usage": 4102
+}
 default_value = 20.0
 description = "The maximum distance from the character the camera can zoom out."
+annotations = [{
+"name": &"@export"
+}]
 
 [obj type="OScriptVariable" id="OScriptVariable_8eja0"]
 name = "min_zoom"
 category = "Zoom"
-exported = true
-classification = "type:float"
-type = 3
+info = {
+"name": &"min_zoom",
+"type": 3,
+"usage": 4102
+}
 default_value = 6.0
 description = "The minimum distance from the character the camera can zoom in."
+annotations = [{
+"name": &"@export"
+}]
 
 [obj type="OScriptVariable" id="OScriptVariable_6emwb"]
 name = "zoom_step"
 category = "Zoom"
-exported = true
-classification = "type:float"
-type = 3
+info = {
+"name": &"zoom_step",
+"type": 3,
+"usage": 4102
+}
 default_value = 2.0
 description = "The distance the camera travels when zoomed in or out per mouse wheel tick."
+annotations = [{
+"name": &"@export"
+}]
 
 [obj type="OScriptVariable" id="OScriptVariable_ac7bi"]
 name = "zoom_y_step"
 category = "Zoom"
-exported = true
-classification = "type:float"
-type = 3
+info = {
+"name": &"zoom_y_step",
+"type": 3,
+"usage": 4102
+}
 default_value = 0.15
+annotations = [{
+"name": &"@export"
+}]
 
 [obj type="OScriptVariable" id="OScriptVariable_knedn"]
 name = "camera_lerp_speed"
-exported = true
-classification = "type:float"
-type = 3
+info = {
+"name": &"camera_lerp_speed",
+"type": 3,
+"usage": 4102
+}
 default_value = 4.0
 description = "The speed the camera rotates per frame."
+annotations = [{
+"name": &"@export"
+}]
 
 [obj type="OScriptVariable" id="OScriptVariable_i0p1q"]
 name = "current_y_offset"
-exported = true
-classification = "type:float"
-type = 3
+info = {
+"name": &"current_y_offset",
+"type": 3,
+"usage": 4102
+}
 default_value = 89.0
 description = "The current Y-axis offset."
+annotations = [{
+"name": &"@export"
+}]
 
 [obj type="OScriptVariable" id="OScriptVariable_nkmqy"]
 name = "min_pitch_degrees"
-exported = true
-classification = "type:float"
-type = 3
+info = {
+"name": &"min_pitch_degrees",
+"type": 3,
+"usage": 4102
+}
 default_value = -89.0
 description = "The minimum angle the camera can pitch down."
+annotations = [{
+"name": &"@export"
+}]
 
 [obj type="OScriptVariable" id="OScriptVariable_mx151"]
 name = "max_pitch_degrees"
-exported = true
-classification = "type:float"
-type = 3
+info = {
+"name": &"max_pitch_degrees",
+"type": 3,
+"usage": 4102
+}
 default_value = 89.0
 description = "The maximum angle the camera can pitch up."
+annotations = [{
+"name": &"@export"
+}]
 
 [obj type="OScriptVariable" id="OScriptVariable_psmp3"]
 name = "vertical_sensitivity"
 category = "Sensitivity"
-exported = true
-classification = "type:float"
-type = 3
+info = {
+"name": &"vertical_sensitivity",
+"type": 3,
+"usage": 4102
+}
 default_value = 0.002
 description = "The vertical sensitivity for rotation."
+annotations = [{
+"name": &"@export"
+}]
 
 [resource]
 base_type = &"Node3D"
@@ -2704,6 +2743,6 @@ brief_description = "The camera controller."
 description = "A third-person orbital camera implementation for 3D games."
 variables = Array[OScriptVariable]([SubResource("OScriptVariable_qbh2o"), SubResource("OScriptVariable_rj0ic"), SubResource("OScriptVariable_5bn8d"), SubResource("OScriptVariable_tlc41"), SubResource("OScriptVariable_dp4gr"), SubResource("OScriptVariable_8eja0"), SubResource("OScriptVariable_6emwb"), SubResource("OScriptVariable_ac7bi"), SubResource("OScriptVariable_knedn"), SubResource("OScriptVariable_i0p1q"), SubResource("OScriptVariable_nkmqy"), SubResource("OScriptVariable_mx151"), SubResource("OScriptVariable_psmp3")])
 functions = Array[OScriptFunction]([SubResource("OScriptFunction_0w1iy"), SubResource("OScriptFunction_l7yeb"), SubResource("OScriptFunction_1ibk1"), SubResource("OScriptFunction_mhs37"), SubResource("OScriptFunction_vgjdn"), SubResource("OScriptFunction_4khj2"), SubResource("OScriptFunction_l5bsi"), SubResource("OScriptFunction_vpouw"), SubResource("OScriptFunction_a17cr")])
-connections = Array[int]([147, 0, 1, 0, 147, 1, 2, 0, 1, 2, 7, 0, 1, 0, 8, 0, 1, 2, 9, 0, 8, 1, 10, 0, 1, 2, 11, 0, 10, 1, 19, 0, 25, 0, 27, 0, 22, 0, 28, 0, 25, 0, 29, 0, 28, 0, 31, 0, 100, 0, 33, 0, 36, 0, 35, 0, 23, 0, 38, 0, 38, 0, 40, 0, 36, 0, 42, 0, 102, 0, 46, 0, 8, 4, 48, 0, 8, 5, 49, 0, 2, 0, 51, 0, 51, 0, 52, 0, 2, 2, 54, 0, 73, 0, 74, 0, 72, 0, 75, 0, 73, 0, 76, 0, 76, 0, 77, 0, 72, 1, 80, 0, 75, 0, 82, 0, 82, 0, 83, 0, 85, 0, 84, 0, 149, 0, 89, 0, 90, 0, 92, 0, 148, 0, 93, 0, 94, 0, 95, 0, 95, 0, 96, 0, 96, 0, 98, 0, 31, 0, 101, 0, 40, 0, 103, 0, 108, 0, 109, 0, 110, 0, 111, 0, 111, 0, 112, 0, 115, 0, 117, 0, 117, 0, 119, 0, 19, 0, 120, 0, 121, 0, 122, 0, 122, 0, 124, 0, 10, 0, 126, 0, 127, 1, 128, 0, 128, 1, 129, 0, 131, 0, 132, 0, 132, 0, 133, 0, 133, 0, 134, 0, 128, 0, 135, 0, 132, 1, 137, 0, 137, 0, 139, 0, 140, 0, 142, 0, 141, 0, 143, 0, 134, 0, 144, 0, 127, 0, 145, 0, 52, 0, 146, 0, 0, 0, 147, 0, 83, 0, 148, 0, 148, 2, 149, 0, 0, 1, 1, 1, 0, 1, 2, 1, 7, 0, 8, 1, 9, 0, 10, 1, 114, 0, 19, 1, 26, 0, 27, 1, 27, 0, 28, 1, 30, 0, 29, 1, 29, 0, 31, 1, 47, 0, 33, 1, 37, 0, 35, 1, 35, 0, 38, 1, 42, 0, 40, 1, 41, 0, 42, 1, 45, 0, 46, 1, 50, 0, 51, 1, 51, 1, 52, 1, 73, 0, 75, 1, 78, 0, 77, 1, 79, 0, 80, 1, 73, 0, 82, 1, 84, 0, 83, 1, 85, 0, 84, 1, 91, 0, 90, 1, 89, 1, 92, 1, 92, 0, 93, 1, 97, 0, 96, 1, 99, 0, 98, 1, 33, 0, 101, 1, 46, 0, 103, 1, 112, 0, 109, 1, 113, 0, 112, 1, 116, 0, 117, 1, 150, 0, 119, 1, 21, 0, 120, 1, 121, 1, 122, 1, 123, 0, 124, 1, 11, 0, 126, 1, 130, 0, 129, 1, 129, 0, 133, 1, 142, 0, 134, 1, 136, 0, 135, 1, 135, 0, 137, 1, 139, 0, 144, 1, 144, 0, 145, 1, 54, 0, 146, 1, 86, 0, 148, 1, 106, 0, 51, 2, 74, 0, 75, 2, 80, 0, 77, 2, 77, 0, 82, 2, 80, 0, 84, 2, 118, 0, 117, 2, 115, 1, 119, 2, 125, 0, 124, 2, 143, 0, 134, 2, 138, 0, 139, 2, 132, 2, 144, 2])
-nodes = Array[OScriptNode]([SubResource("OScriptNodeEvent_xi250"), SubResource("OScriptNodeTypeCast_7qgik"), SubResource("OScriptNodeTypeCast_myp0g"), SubResource("OScriptNodePropertyGet_5b4nc"), SubResource("OScriptNodeSwitchEnum_1bhc7"), SubResource("OScriptNodePropertyGet_gspoc"), SubResource("OScriptNodeBranch_gg5kj"), SubResource("OScriptNodePropertyGet_ycqux"), SubResource("OScriptNodeBranch_4u7hy"), SubResource("OScriptNodeVariableGet_v2nw5"), SubResource("OScriptNodeFunctionEntry_2rla5"), SubResource("OScriptNodeFunctionEntry_cfx8m"), SubResource("OScriptNodeVariableGet_jnsak"), SubResource("OScriptNodeVariableGet_tnmqc"), SubResource("OScriptNodeOperator_gshyj"), SubResource("OScriptNodeBranch_6bpcf"), SubResource("OScriptNodeOperator_nkoqx"), SubResource("OScriptNodeVariableGet_eho6m"), SubResource("OScriptNodeVariableSet_bn03p"), SubResource("OScriptNodeOperator_pmt0t"), SubResource("OScriptNodeOperator_hm8c7"), SubResource("OScriptNodeVariableGet_bagfp"), SubResource("OScriptNodeVariableGet_006sm"), SubResource("OScriptNodeBranch_ovx4t"), SubResource("OScriptNodeVariableSet_e5bfk"), SubResource("OScriptNodeVariableGet_ecn1x"), SubResource("OScriptNodeOperator_5yixa"), SubResource("OScriptNodeVariableGet_54ury"), SubResource("OScriptNodeOperator_gg8tc"), SubResource("OScriptNodeVariableGet_i4t1k"), SubResource("OScriptNodeCallScriptFunction_udcli"), SubResource("OScriptNodeCallScriptFunction_wa4i4"), SubResource("OScriptNodeEngineSingleton_h61xk"), SubResource("OScriptNodeCallMemberFunction_5p66h"), SubResource("OScriptNodeBranch_1y4nn"), SubResource("OScriptNodePropertyGet_nkem4"), SubResource("OScriptNodeEvent_ms8xk"), SubResource("OScriptNodeSceneNode_a7t61"), SubResource("OScriptNodeCallMemberFunction_e1eo3"), SubResource("OScriptNodePropertySet_6bhp1"), SubResource("OScriptNodePropertyGet_1idfu"), SubResource("OScriptNodeCallBuiltinFunction_qbvec"), SubResource("OScriptNodeVariableGet_8qj75"), SubResource("OScriptNodeVariableGet_6de3s"), SubResource("OScriptNodeOperator_vax0x"), SubResource("OScriptNodePropertySet_c8x13"), SubResource("OScriptNodeVariableSet_lase6"), SubResource("OScriptNodeCallBuiltinFunction_xhmga"), SubResource("OScriptNodeVariableGet_vdkn1"), SubResource("OScriptNodeCallMemberFunction_4kuny"), SubResource("OScriptNodeDecompose_p4rgf"), SubResource("OScriptNodeCompose_42h7t"), SubResource("OScriptNodeVariableGet_ymc55"), SubResource("OScriptNodeOperator_o3hsu"), SubResource("OScriptNodePropertySet_3s2d3"), SubResource("OScriptNodeEvent_euum4"), SubResource("OScriptNodePropertySet_0q4jp"), SubResource("OScriptNodeVariableSet_7is4q"), SubResource("OScriptNodeVariableGet_bjhil"), SubResource("OScriptNodeVariableSet_cwh3d"), SubResource("OScriptNodeVariableGet_mtoqo"), SubResource("OScriptNodeVariableGet_vvyom"), SubResource("OScriptNodeVariableSet_efjaf"), SubResource("OScriptNodeVariableGet_qt06d"), SubResource("OScriptNodeVariableSet_7ktoq"), SubResource("OScriptNodeGlobalConstant_ho12d"), SubResource("OScriptNodeFunctionEntry_b1d2n"), SubResource("OScriptNodeFunctionResult_wiovc"), SubResource("OScriptNodeEngineSingleton_mlbae"), SubResource("OScriptNodePropertyGet_l5dpu"), SubResource("OScriptNodeOperator_fr1ya"), SubResource("OScriptNodeSingletonConstant_8ftel"), SubResource("OScriptNodeCallScriptFunction_0j5s1"), SubResource("OScriptNodeFunctionEntry_bhx7d"), SubResource("OScriptNodeEngineSingleton_pbe0c"), SubResource("OScriptNodePropertySet_frgwo"), SubResource("OScriptNodeSingletonConstant_4xid4"), SubResource("OScriptNodeCallMemberFunction_g5fca"), SubResource("OScriptNodeCallScriptFunction_25xym"), SubResource("OScriptNodeFunctionEntry_0huli"), SubResource("OScriptNodeVariableSet_idika"), SubResource("OScriptNodeEngineSingleton_1ss1l"), SubResource("OScriptNodePropertySet_4du3g"), SubResource("OScriptNodeSingletonConstant_jsjgm"), SubResource("OScriptNodeCallScriptFunction_2q76e"), SubResource("OScriptNodeFunctionEntry_ermii"), SubResource("OScriptNodeDecompose_tn1es"), SubResource("OScriptNodeOperator_1keil"), SubResource("OScriptNodeVariableGet_74qo7"), SubResource("OScriptNodePropertyGet_ujc6m"), SubResource("OScriptNodeDecompose_sbd4d"), SubResource("OScriptNodeOperator_xdy6f"), SubResource("OScriptNodeCallBuiltinFunction_aq2nt"), SubResource("OScriptNodeOperator_bdbgn"), SubResource("OScriptNodeVariableGet_5h885"), SubResource("OScriptNodeOperator_0lhpj"), SubResource("OScriptNodeMathConstant_853kw"), SubResource("OScriptNodeCallBuiltinFunction_73uuv"), SubResource("OScriptNodeVariableGet_p0t2t"), SubResource("OScriptNodeVariableGet_xyfr1"), SubResource("OScriptNodeCallBuiltinFunction_kx58h"), SubResource("OScriptNodeCallBuiltinFunction_8efex"), SubResource("OScriptNodeComposeFrom_si6a1"), SubResource("OScriptNodePropertySet_0x2me"), SubResource("OScriptNodeCallScriptFunction_fq12v"), SubResource("OScriptNodeSequence_354ug"), SubResource("OScriptNodeTypeCast_bkkmy"), SubResource("OScriptNodeCallMemberFunction_nsia5"), SubResource("OScriptNodeEngineSingleton_s2jmu")])
+connections = Array[int]([147, 0, 1, 0, 147, 1, 2, 0, 1, 2, 7, 0, 1, 0, 8, 0, 1, 2, 9, 0, 8, 1, 10, 0, 1, 2, 11, 0, 10, 1, 19, 0, 25, 0, 27, 0, 22, 0, 28, 0, 25, 0, 29, 0, 28, 0, 31, 0, 100, 0, 33, 0, 36, 0, 35, 0, 23, 0, 38, 0, 38, 0, 40, 0, 36, 0, 42, 0, 102, 0, 46, 0, 8, 4, 48, 0, 8, 5, 49, 0, 2, 0, 51, 0, 51, 0, 52, 0, 2, 2, 54, 0, 73, 0, 74, 0, 72, 0, 75, 0, 73, 0, 76, 0, 76, 0, 77, 0, 72, 1, 80, 0, 75, 0, 82, 0, 82, 0, 83, 0, 85, 0, 84, 0, 148, 0, 93, 0, 94, 0, 95, 0, 95, 0, 96, 0, 96, 0, 98, 0, 31, 0, 101, 0, 40, 0, 103, 0, 108, 0, 109, 0, 110, 0, 111, 0, 111, 0, 112, 0, 154, 0, 119, 0, 19, 0, 120, 0, 121, 0, 122, 0, 10, 0, 126, 0, 127, 2, 129, 0, 131, 0, 133, 0, 133, 0, 134, 0, 127, 1, 135, 0, 131, 1, 137, 0, 137, 0, 139, 0, 140, 0, 142, 0, 141, 0, 143, 0, 127, 0, 145, 0, 52, 0, 146, 0, 0, 0, 147, 0, 83, 0, 148, 0, 148, 2, 149, 0, 115, 1, 151, 0, 151, 0, 152, 0, 115, 0, 154, 0, 122, 0, 155, 0, 0, 1, 1, 1, 0, 1, 2, 1, 7, 0, 8, 1, 9, 0, 10, 1, 114, 0, 19, 1, 26, 0, 27, 1, 27, 0, 28, 1, 30, 0, 29, 1, 29, 0, 31, 1, 47, 0, 33, 1, 37, 0, 35, 1, 35, 0, 38, 1, 42, 0, 40, 1, 41, 0, 42, 1, 45, 0, 46, 1, 50, 0, 51, 1, 51, 1, 52, 1, 73, 0, 75, 1, 78, 0, 77, 1, 79, 0, 80, 1, 73, 0, 82, 1, 84, 0, 83, 1, 153, 0, 84, 1, 91, 0, 92, 1, 92, 0, 93, 1, 97, 0, 96, 1, 99, 0, 98, 1, 33, 0, 101, 1, 46, 0, 103, 1, 112, 0, 109, 1, 113, 0, 112, 1, 154, 1, 119, 1, 21, 0, 120, 1, 121, 1, 122, 1, 11, 0, 126, 1, 130, 0, 129, 1, 129, 0, 133, 1, 142, 0, 134, 1, 136, 0, 135, 1, 135, 0, 137, 1, 134, 0, 145, 1, 54, 0, 146, 1, 86, 0, 148, 1, 116, 0, 154, 1, 123, 0, 155, 1, 106, 0, 51, 2, 74, 0, 75, 2, 80, 0, 77, 2, 77, 0, 82, 2, 80, 0, 84, 2, 152, 0, 119, 2, 143, 0, 134, 2, 138, 0, 139, 2, 139, 0, 145, 2, 149, 1, 92, 3, 131, 2, 145, 3])
+nodes = Array[OScriptNode]([SubResource("OScriptNodeEvent_xi250"), SubResource("OScriptNodeTypeCast_7qgik"), SubResource("OScriptNodeTypeCast_myp0g"), SubResource("OScriptNodePropertyGet_5b4nc"), SubResource("OScriptNodeSwitchEnum_1bhc7"), SubResource("OScriptNodePropertyGet_gspoc"), SubResource("OScriptNodeBranch_gg5kj"), SubResource("OScriptNodePropertyGet_ycqux"), SubResource("OScriptNodeBranch_4u7hy"), SubResource("OScriptNodeVariableGet_v2nw5"), SubResource("OScriptNodeFunctionEntry_2rla5"), SubResource("OScriptNodeFunctionEntry_cfx8m"), SubResource("OScriptNodeVariableGet_jnsak"), SubResource("OScriptNodeVariableGet_tnmqc"), SubResource("OScriptNodeOperator_gshyj"), SubResource("OScriptNodeBranch_6bpcf"), SubResource("OScriptNodeOperator_nkoqx"), SubResource("OScriptNodeVariableGet_eho6m"), SubResource("OScriptNodeVariableSet_bn03p"), SubResource("OScriptNodeOperator_pmt0t"), SubResource("OScriptNodeOperator_hm8c7"), SubResource("OScriptNodeVariableGet_bagfp"), SubResource("OScriptNodeVariableGet_006sm"), SubResource("OScriptNodeBranch_ovx4t"), SubResource("OScriptNodeVariableSet_e5bfk"), SubResource("OScriptNodeVariableGet_ecn1x"), SubResource("OScriptNodeOperator_5yixa"), SubResource("OScriptNodeVariableGet_54ury"), SubResource("OScriptNodeOperator_gg8tc"), SubResource("OScriptNodeVariableGet_i4t1k"), SubResource("OScriptNodeCallScriptFunction_udcli"), SubResource("OScriptNodeCallScriptFunction_wa4i4"), SubResource("OScriptNodeEngineSingleton_h61xk"), SubResource("OScriptNodeCallMemberFunction_5p66h"), SubResource("OScriptNodeBranch_1y4nn"), SubResource("OScriptNodePropertyGet_nkem4"), SubResource("OScriptNodeEvent_ms8xk"), SubResource("OScriptNodeSceneNode_a7t61"), SubResource("OScriptNodeCallMemberFunction_e1eo3"), SubResource("OScriptNodePropertySet_6bhp1"), SubResource("OScriptNodePropertyGet_1idfu"), SubResource("OScriptNodeCallBuiltinFunction_qbvec"), SubResource("OScriptNodeVariableGet_8qj75"), SubResource("OScriptNodeVariableGet_6de3s"), SubResource("OScriptNodeOperator_vax0x"), SubResource("OScriptNodePropertySet_c8x13"), SubResource("OScriptNodeVariableSet_lase6"), SubResource("OScriptNodeCallBuiltinFunction_xhmga"), SubResource("OScriptNodeVariableGet_vdkn1"), SubResource("OScriptNodeCallMemberFunction_4kuny"), SubResource("OScriptNodeVariableGet_ymc55"), SubResource("OScriptNodeOperator_o3hsu"), SubResource("OScriptNodePropertySet_3s2d3"), SubResource("OScriptNodeEvent_euum4"), SubResource("OScriptNodePropertySet_0q4jp"), SubResource("OScriptNodeVariableSet_7is4q"), SubResource("OScriptNodeVariableGet_bjhil"), SubResource("OScriptNodeVariableSet_cwh3d"), SubResource("OScriptNodeVariableGet_mtoqo"), SubResource("OScriptNodeVariableGet_vvyom"), SubResource("OScriptNodeVariableSet_efjaf"), SubResource("OScriptNodeVariableGet_qt06d"), SubResource("OScriptNodeVariableSet_7ktoq"), SubResource("OScriptNodeGlobalConstant_ho12d"), SubResource("OScriptNodeFunctionEntry_b1d2n"), SubResource("OScriptNodeFunctionResult_wiovc"), SubResource("OScriptNodeEngineSingleton_mlbae"), SubResource("OScriptNodePropertyGet_l5dpu"), SubResource("OScriptNodeOperator_fr1ya"), SubResource("OScriptNodeSingletonConstant_8ftel"), SubResource("OScriptNodeCallScriptFunction_0j5s1"), SubResource("OScriptNodeFunctionEntry_bhx7d"), SubResource("OScriptNodeEngineSingleton_pbe0c"), SubResource("OScriptNodeCallMemberFunction_g5fca"), SubResource("OScriptNodeCallScriptFunction_25xym"), SubResource("OScriptNodeFunctionEntry_0huli"), SubResource("OScriptNodeVariableSet_idika"), SubResource("OScriptNodeEngineSingleton_1ss1l"), SubResource("OScriptNodeCallScriptFunction_2q76e"), SubResource("OScriptNodeFunctionEntry_ermii"), SubResource("OScriptNodeOperator_1keil"), SubResource("OScriptNodeVariableGet_74qo7"), SubResource("OScriptNodePropertyGet_ujc6m"), SubResource("OScriptNodeOperator_xdy6f"), SubResource("OScriptNodeCallBuiltinFunction_aq2nt"), SubResource("OScriptNodeOperator_bdbgn"), SubResource("OScriptNodeVariableGet_5h885"), SubResource("OScriptNodeOperator_0lhpj"), SubResource("OScriptNodeMathConstant_853kw"), SubResource("OScriptNodeCallBuiltinFunction_73uuv"), SubResource("OScriptNodeVariableGet_p0t2t"), SubResource("OScriptNodeVariableGet_xyfr1"), SubResource("OScriptNodeCallBuiltinFunction_kx58h"), SubResource("OScriptNodeCallBuiltinFunction_8efex"), SubResource("OScriptNodePropertySet_0x2me"), SubResource("OScriptNodeCallScriptFunction_fq12v"), SubResource("OScriptNodeSequence_354ug"), SubResource("OScriptNodeTypeCast_bkkmy"), SubResource("OScriptNodeCallMemberFunction_nsia5"), SubResource("OScriptNodeReroute_llhiu"), SubResource("OScriptNodeReroute_22fvy"), SubResource("OScriptNodeVariableGet_xxmwg"), SubResource("OScriptNodeCallMemberFunction_6sjs0"), SubResource("OScriptNodeCallMemberFunction_4iq3x")])
 graphs = Array[OScriptGraph]([SubResource("OScriptGraph_66r1n"), SubResource("OScriptGraph_iu50b"), SubResource("OScriptGraph_hqjja"), SubResource("OScriptGraph_f5ahb"), SubResource("OScriptGraph_q8c62"), SubResource("OScriptGraph_robkh"), SubResource("OScriptGraph_53uuf")])

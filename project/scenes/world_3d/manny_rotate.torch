@@ -1,4 +1,4 @@
-[orchestration type="OScript" format=3 uid="uid://c15sj30jfu8q2"]
+[orchestration type="OScript" format=5 uid="uid://c15sj30jfu8q2"]
 
 [obj type="OScriptFunction" id="OScriptFunction_8ku1s"]
 guid = "353DC3AF-0F76-4294-89CC-2F918ED5C978"
@@ -109,10 +109,6 @@ pin_data = Array[Dictionary]([{
 "pin_name": &"ExecIn",
 "flags": 4
 }, {
-"pin_name": &"ExecOut",
-"dir": 1,
-"flags": 4
-}, {
 "pin_name": &"target",
 "type": 24,
 "flags": 2050,
@@ -122,6 +118,10 @@ pin_data = Array[Dictionary]([{
 "pin_name": &"angle",
 "type": 3,
 "flags": 2
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
 }])
 
 [obj type="OScriptNodeComment" id="OScriptNodeComment_0xhvy"]
@@ -129,8 +129,9 @@ title = "Rotate Manny"
 background_color = Color(0.3019610047340393, 0.49803900718688965, 0.6588240265846252, 0.4235289990901947)
 font_size = 24
 comments = "Rotates the character every physics frame."
+attached_nodes = PackedInt64Array(0, 1, 2, 3, 5)
 id = 4
-size = Vector2(900, 320.0000305175781)
+size = Vector2(909, 315)
 position = Vector2(240, 160)
 
 [obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_8c50o"]
@@ -150,11 +151,16 @@ pin_data = Array[Dictionary]([{
 [obj type="OScriptVariable" id="OScriptVariable_730ue"]
 name = "rotation_speed"
 category = "Default"
-exported = true
-classification = "type:float"
-type = 3
+info = {
+"name": &"rotation_speed",
+"type": 3,
+"usage": 4102
+}
 default_value = 50.0
 description = "Specifies the speed the model rotates."
+annotations = [{
+"name": &"@export"
+}]
 
 [resource]
 base_type = &"CharacterBody3D"
