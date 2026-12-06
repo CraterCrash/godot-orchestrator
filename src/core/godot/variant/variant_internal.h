@@ -145,6 +145,17 @@ namespace GDE {
             p_value->~Variant();
         }
 
+        /// Same as <code>*p_value = Variant()</code>, which in godot-cpp constructs a NIL and destroys the old value through
+        /// the engine. The old value is released, then the Variant is zeroed, which is NIL in the verified layout.
+        _FORCE_INLINE_ static void clear(godot::Variant* p_value) {
+            if (likely(_layout_verified)) {
+                destroy(p_value);
+                memset(p_value->_native_ptr(), 0, sizeof(godot::Variant));
+                return;
+            }
+            *p_value = godot::Variant();
+        }
+
         /// Same as <code>*p_dst = *p_src</code>, which in godot-cpp is three calls into the engine. When neither value
         /// has anything to destroy or reference count, the engine's copy is the value bytes, so they're copied directly.
         _FORCE_INLINE_ static void assign(godot::Variant* p_dst, const godot::Variant* p_src) {

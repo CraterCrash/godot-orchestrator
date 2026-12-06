@@ -1564,7 +1564,8 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 CHECK_SPACE(2);
                 GET_VARIANT_PTR(dst, 0);
 
-                *dst = Variant();
+                // Deviation from GDScript: cleared in place instead of assigning a constructed NIL (see clear()).
+                GDE::VariantInternal::clear(dst);
 
                 ip += 2;
             }
