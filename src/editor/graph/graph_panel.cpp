@@ -3053,6 +3053,10 @@ void OrchestratorEditorGraphPanel::_shortcut_input(const Ref<InputEvent>& p_even
             set_zoom(get_zoom() * get_zoom_step());
         } else if (ED_IS_SHORTCUT("graph_editor/zoom_out", key)) {
             set_zoom(get_zoom() / get_zoom_step());
+        } else if (ED_IS_SHORTCUT("graph_editor/select_all", key)) {
+            for_each<GraphElement>([] (GraphElement* element) {
+                element->set_selected(true);
+            });
         } else {
             handled = false;
         }
