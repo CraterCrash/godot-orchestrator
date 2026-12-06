@@ -3488,7 +3488,15 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 if (!array->is_empty()) {
                     GET_VARIANT_PTR(iterator, 2);
-                    *iterator = array->get(0);
+                    if (likely(iterator != container)) {
+                        // Deviation from GDScript: godot-cpp's Array::get returns a copy that's then copied again into
+                        // the iterator. operator[] points at the element, which assign() copies once, without calling
+                        // into the engine when it has nothing to destroy. The iterator can't be the container, whose
+                        // array the element lives in.
+                        GDE::VariantInternal::assign(iterator, &(*static_cast<const Array*>(array))[0]);
+                    } else {
+                        *iterator = array->get(0);
+                    }
                     // Skip regular iterate.
                     ip += 5;
                 } else {
@@ -3884,7 +3892,12 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     ip = jumpto;
                 } else {
                     GET_VARIANT_PTR(iterator, 2);
-                    *iterator = array->get(*idx);
+                    if (likely(iterator != container)) {
+                        // Deviation from GDScript: see OPCODE_ITERATE_BEGIN_ARRAY.
+                        GDE::VariantInternal::assign(iterator, &(*array)[*idx]);
+                    } else {
+                        *iterator = array->get(*idx);
+                    }
                     ip += 5; // Loop again.
                 }
             }
