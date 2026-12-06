@@ -656,14 +656,21 @@ OScriptCompiledFunction* OScriptBytecodeGenerator::write_end() {
 
 		// The constants keep these objects alive for as long as the function exists.
 		function->constant_objects.resize(constant_map.size());
+		function->constant_native_classes.resize(constant_map.size());
+		function->constant_scripts.resize(constant_map.size());
 		for (int i = 0; i < function->constants.size(); i++) {
 			const Variant& constant = function->constants[i];
-			function->constant_objects.write[i] = constant.get_type() == Variant::OBJECT ? constant.operator Object*() : nullptr;
+			Object* object = constant.get_type() == Variant::OBJECT ? constant.operator Object*() : nullptr;
+			function->constant_objects.write[i] = object;
+			function->constant_native_classes.write[i] = dynamic_cast<OScriptNativeClass*>(object);
+			function->constant_scripts.write[i] = dynamic_cast<OScript*>(object);
 		}
 	} else {
 		function->constants_ptr = nullptr;
 		function->constant_count = 0;
 		function->constant_objects.clear();
+		function->constant_native_classes.clear();
+		function->constant_scripts.clear();
 	}
 
 	if (name_map.size()) {

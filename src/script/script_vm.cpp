@@ -869,6 +869,19 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 : (m_v)->operator Object*();                                                                            \
         }
 
+    // An operand cast to one of our own classes (null if it isn't one). Constants were cast when the function was
+    // generated; anything else is cast here, as with GET_OBJECT_OPERAND.
+    #define GET_OWN_CLASS_OPERAND(m_type, m_table, m_out, m_v, m_code_ofs)                                              \
+        m_type* m_out;                                                                                                  \
+        {                                                                                                               \
+            const int address = code_ptr[ip + 1 + (m_code_ofs)];                                                        \
+            m_out = ((address & ADDR_TYPE_MASK) >> ADDR_BITS) == ADDR_TYPE_CONSTANT                                     \
+                ? m_table.ptr()[address & ADDR_MASK]                                                                    \
+                : dynamic_cast<m_type*>((m_v)->operator Object*());                                                    \
+        }
+    #define GET_NATIVE_CLASS_OPERAND(m_out, m_v, m_code_ofs) GET_OWN_CLASS_OPERAND(OScriptNativeClass, constant_native_classes, m_out, m_v, m_code_ofs)
+    #define GET_OSCRIPT_OPERAND(m_out, m_v, m_code_ofs) GET_OWN_CLASS_OPERAND(OScript, constant_scripts, m_out, m_v, m_code_ofs)
+
     // GDExtension's ptrcall takes pointers to the raw values rather than Variants. The compiler only emits validated
     // method bind calls for builtin arguments of the exact parameter type, so each argument can point into its Variant.
     #define LOAD_PTRCALL_ARGS(m_ptr_args, m_argptrs, m_argc)                                                            \
@@ -1496,8 +1509,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(value, 0);
 
                 GET_VARIANT_PTR(_class, 1);
-                GET_OBJECT_OPERAND(class_obj, _class, 1);
-                OScript *oscript = dynamic_cast<OScript*>(class_obj);
+                GET_OSCRIPT_OPERAND(oscript, _class, 1);
                 OSCRIPT_ERR_BREAK(!oscript);
 
                 const int index = code_ptr[ip + 3];
@@ -1525,8 +1537,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(target, 0);
 
                 GET_VARIANT_PTR(_class, 1);
-                GET_OBJECT_OPERAND(class_obj, _class, 1);
-                OScript *oscript = dynamic_cast<OScript*>(class_obj);
+                GET_OSCRIPT_OPERAND(oscript, _class, 1);
                 OSCRIPT_ERR_BREAK(!oscript);
 
                 const int index = code_ptr[ip + 3];
@@ -1715,8 +1726,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 #ifdef DEBUG_ENABLED
                 GET_VARIANT_PTR(type, 2);
-                GET_OBJECT_OPERAND(type_obj, type, 2);
-                OScriptNativeClass *nc = dynamic_cast<OScriptNativeClass*>(type_obj);
+                GET_NATIVE_CLASS_OPERAND(nc, type, 2);
                 OSCRIPT_ERR_BREAK(!nc);
                 if (src->get_type() != Variant::OBJECT && src->get_type() != Variant::NIL) {
                     error_text = "Trying to assign value of type '" + Variant::get_type_name(src->get_type()) +
@@ -1829,8 +1839,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(dst, 1);
                 GET_VARIANT_PTR(to_type, 2);
 
-                GET_OBJECT_OPERAND(type_obj, to_type, 2);
-                OScriptNativeClass *nc = dynamic_cast<OScriptNativeClass*>(type_obj);
+                GET_NATIVE_CLASS_OPERAND(nc, to_type, 2);
                 OSCRIPT_ERR_BREAK(!nc);
 
                 #ifdef DEBUG_ENABLED
@@ -3136,8 +3145,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(r, 0);
 
                 GET_VARIANT_PTR(type, 1);
-                GET_OBJECT_OPERAND(type_obj, type, 1);
-                OScriptNativeClass *nc = dynamic_cast<OScriptNativeClass*>(type_obj);
+                GET_NATIVE_CLASS_OPERAND(nc, type, 1);
                 OSCRIPT_ERR_BREAK(!nc);
 
                 if (r->get_type() != Variant::OBJECT && r->get_type() != Variant::NIL) {

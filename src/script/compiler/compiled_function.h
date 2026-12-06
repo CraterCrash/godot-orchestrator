@@ -32,6 +32,7 @@ using namespace godot;
 
 /// Forward declaration
 class OScript;
+class OScriptNativeClass;
 class OScriptCompiler;
 class OScriptInstance;
 class OScriptLanguage;
@@ -313,6 +314,10 @@ private:
     // generated. Typed opcodes check values against a native class or script that is almost always a constant, and
     // looking a wrapper up at runtime locks an engine mutex.
     Vector<Object*> constant_objects;
+    // The same constants cast to our own classes (null otherwise), for opcodes that need an OScriptNativeClass or an
+    // OScript operand, so they don't dynamic_cast the same constant each time they run.
+    Vector<OScriptNativeClass*> constant_native_classes;
+    Vector<OScript*> constant_scripts;
     Vector<StringName> global_names;
     Vector<GDExtensionPtrOperatorEvaluator> operator_funcs;
     Vector<GDExtensionPtrSetter> setters;
