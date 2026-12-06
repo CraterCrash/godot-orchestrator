@@ -535,7 +535,7 @@ void OScriptCompiledFunction::disassemble(const Vector<String>& p_code_lines, Ve
 				}
 				text += ")";
 
-				incr = 3 + instr_var_args;
+				incr = 4 + instr_var_args;
 			} break;
 			case OPCODE_CONSTRUCT_ARRAY: {
 				int instr_var_args = code_ptr[++ip];

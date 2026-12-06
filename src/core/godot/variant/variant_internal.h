@@ -125,6 +125,11 @@ namespace GDE {
             return get_opaque_pointer(const_cast<godot::Variant*>(p_value));
         }
 
+        /// Whether destroying a Variant of the type does anything (strings, containers, objects, heap-stored math types).
+        _FORCE_INLINE_ static bool needs_deinit(godot::Variant::Type p_type) {
+            return p_type < 0 || p_type >= godot::Variant::VARIANT_MAX || NEEDS_DEINIT[p_type];
+        }
+
         /// Destroys the Variant in place. ~Variant() always calls into the engine, so this skips it for the types the
         /// engine doesn't need to destroy (e.g. NIL, INT, FLOAT), where it would do nothing.
         _FORCE_INLINE_ static void destroy(godot::Variant* p_value) {

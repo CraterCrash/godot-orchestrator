@@ -17,6 +17,7 @@
 #include "script/compiler/bytecode_generator.h"
 
 #include "api/extension_db.h"
+#include "core/godot/variant/variant_internal.h"
 #include "common/method_utils.h"
 #include "core/godot/gdextension_compat.h"
 #include "core/godot/variant/variant.h"
@@ -2010,45 +2011,62 @@ void OScriptBytecodeGenerator::write_construct(const Address& p_target, Variant:
         arg_types.push_back(p_arguments[i].type.builtin_type);
     }
 
-    if (all_have_type) {
-        // todo: add back in
-        // int valid_constructor = -1;
-        // const BuiltInType built_in_type = ExtensionDB::get_builtin_type(p_type);
-        // for (int i = 0; i < built_in_type.constructors.size(); i++) {
-        //     if (built_in_type.constructors[i].arguments.size() != p_arguments.size()) {
-        //         continue;
-        //     }
-        //     int types_correct = true;
-        //     for (int j = 0; j < arg_types.size(); j++) {
-        //         if (arg_types[j] != built_in_type.constructors[i].arguments[j].type) {
-        //             types_correct = false;
-        //             break;
-        //         }
-        //     }
-        //     if (types_correct) {
-        //         valid_constructor = i;
-        //         break;
-        //     }
-        // }
-        // if (valid_constructor >= 0) {
-        //     const GDExtensionVariantType type = static_cast<GDExtensionVariantType>(p_type);
-        //     GDExtensionPtrConstructor ctor = internal::gdextension_interface_variant_get_ptr_constructor(type, valid_constructor);
-        //     append_opcode_and_argcount(OScriptCompiledFunction::OPCODE_CONSTRUCT_VALIDATED, 1 + p_arguments.size());
-        //     for (int i = 0; i < p_arguments.size(); i++) {
-        //         append(p_arguments[i]);
-        //     }
-        //     CallTarget ct = get_call_target(p_target);
-        //     append(ct.target);
-        //     append(p_arguments.size());
-        //     append(ctor);
-        //     ct.cleanup();
-        //
-        //     #ifdef DEBUG_ENABLED
-        //     add_debug_name(constructors_names, get_constructor_pos(ctor), Variant::get_type_name(p_type));
-        //     #endif
-        //
-        //     return;
-        // }
+    // The validated constructor is a pointer call that constructs the raw value in place, over the target slot's
+    // current value. That's only safe for types the engine has nothing to destroy for (e.g. Vector2, Color), with a
+    // temporary target whose type can be adjusted first. Other types keep the regular constructor.
+    const bool can_validate = all_have_type
+        && !GDE::VariantInternal::needs_deinit(p_type)
+        && p_arguments.size() <= OScriptCompiledFunction::MAX_VALIDATED_CALL_ARGS
+        && (p_target.mode == Address::NIL || p_target.mode == Address::TEMPORARY);
+
+    if (can_validate) {
+        int valid_constructor = -1;
+        const BuiltInType built_in_type = ExtensionDB::get_builtin_type(p_type);
+        for (int i = 0; i < built_in_type.constructors.size(); i++) {
+            if (built_in_type.constructors[i].arguments.size() != p_arguments.size()) {
+                continue;
+            }
+            bool types_correct = true;
+            for (int j = 0; j < arg_types.size(); j++) {
+                if (arg_types[j] != built_in_type.constructors[i].arguments[j].type) {
+                    types_correct = false;
+                    break;
+                }
+            }
+            if (types_correct) {
+                valid_constructor = i;
+                break;
+            }
+        }
+
+        // ExtensionDB keeps the constructors in the API's order, which is the engine's constructor index.
+        GDExtensionPtrConstructor ctor = nullptr;
+        if (valid_constructor >= 0) {
+            ctor = GDE_INTERFACE(variant_get_ptr_constructor)(static_cast<GDExtensionVariantType>(p_type), valid_constructor);
+        }
+
+        if (ctor) {
+            CallTarget ct = get_call_target(p_target, p_type);
+            if (temporaries[ct.target.address].type != p_type) {
+                write_type_adjust(ct.target, p_type);
+            }
+
+            append_opcode_and_argcount(OScriptCompiledFunction::OPCODE_CONSTRUCT_VALIDATED, 1 + p_arguments.size());
+            for (int i = 0; i < p_arguments.size(); i++) {
+                append(p_arguments[i]);
+            }
+            append(ct.target);
+            append(p_arguments.size());
+            append(ctor);
+            append(p_type);
+            ct.cleanup();
+
+            #ifdef DEBUG_ENABLED
+            add_debug_name(constructors_names, get_constructor_pos(ctor), Variant::get_type_name(p_type));
+            #endif
+
+            return;
+        }
     }
 
     append_opcode_and_argcount(OScriptCompiledFunction::OPCODE_CONSTRUCT, 1 + p_arguments.size());

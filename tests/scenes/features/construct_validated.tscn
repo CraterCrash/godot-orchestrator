@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8ctorval02"]
+
+[ext_resource type="Script" uid="uid://c8ctorval01" path="res://scenes/features/construct_validated.torch" id="1_mb"]
+
+[node name="ConstructValidated" type="Node"]
+script = ExtResource("1_mb")

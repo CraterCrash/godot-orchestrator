@@ -1894,20 +1894,28 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
             OPCODE(OPCODE_CONSTRUCT_VALIDATED) {
                 LOAD_INSTRUCTION_ARGS
-                CHECK_SPACE(2 + instr_arg_count);
+                CHECK_SPACE(3 + instr_arg_count);
                 ip += instr_arg_count;
 
                 const int argc = code_ptr[ip + 1];
                 const int constructor_idx = code_ptr[ip + 2];
                 OSCRIPT_ERR_BREAK(constructor_idx < 0 || constructor_idx >= constructors_count);
                 GDExtensionPtrConstructor constructor = constructors_ptr[constructor_idx];
+                const Variant::Type type = GDE::Variant::as_type(code_ptr[ip + 3]);
 
                 Variant **argptrs = instruction_args;
                 GET_INSTRUCTION_ARG(dst, argc);
 
-                constructor(dst, (const GDExtensionConstTypePtr*)argptrs);
+                // GDExtension's constructors build the raw value in place from raw arguments. The compiler only emits
+                // this for types with nothing to destroy, so constructing over the slot's current value is safe once
+                // the slot holds that type.
+                if (unlikely(GDE::VariantInternal::get_type(dst) != type)) {
+                    GDE::Variant::construct(type, *dst, nullptr, 0);
+                }
+                LOAD_PTRCALL_ARGS(ptr_args, argptrs, argc);
+                constructor(GDE::VariantInternal::get_opaque_pointer(dst), ptr_args);
 
-                ip += 3;
+                ip += 4;
             }
             DISPATCH_OPCODE;
 
