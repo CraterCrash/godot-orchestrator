@@ -902,16 +902,28 @@ Error OScript::_reload(bool p_keep_state) {
     #endif
 
     #ifdef DEBUG_ENABLED
-    for (const OScriptWarning& warning : parser.get_warnings()) {
-        if (EngineDebugger::get_singleton()->is_active()) {
-            _err_print_error(
-                String("OScript::reload").utf8().get_data(),
-                get_script_path().utf8().get_data(),
-                warning.node,
-                warning.get_name(),
-                warning.get_message(),
-                false,
-                ERR_HANDLER_WARNING);
+    if (EngineDebugger::get_singleton()->is_active()) {
+        // GDScript reports warnings with ScriptDebugger::send_error, which GDExtension cannot reach.
+        // Send the same "error" message it produces (DebuggerMarshalls::OutputError layout) so the
+        // warning lands in the debugger's Errors tab without an "OScript::reload" function name or
+        // an echo to stdout, matching GDScript.
+        for (const OScriptWarning& warning : parser.get_warnings()) {
+            const int64_t time = static_cast<int64_t>(Time::get_singleton()->get_ticks_msec());
+
+            Array message;
+            message.push_back(time / 3600000);
+            message.push_back((time / 60000) % 60);
+            message.push_back((time / 1000) % 60);
+            message.push_back(time % 1000);
+            message.push_back(get_script_path());
+            message.push_back(String());
+            message.push_back(warning.node);
+            message.push_back(warning.get_name());
+            message.push_back(warning.get_message());
+            message.push_back(true);
+            message.push_back(0);
+
+            EngineDebugger::get_singleton()->send_message("error", message);
         }
     }
     #endif
