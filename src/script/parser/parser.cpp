@@ -1365,6 +1365,21 @@ OScriptParser::ExpressionNode* OScriptParser::build_get_scene_node(const Ref<OSc
     CallNode* get_node = create_func_call("get_node");
     get_node->arguments.push_back(construct_node_path);
 
+    // The output pin is typed with the referenced node's class, so cast to it. A bare get_node()
+    // is inferred as Node, which raises UNSAFE_PROPERTY_ACCESS / UNSAFE_METHOD_ACCESS for any
+    // member that only exists on the actual node type.
+    if (p_pin.is_valid()) {
+        const PropertyInfo& property = p_pin->get_property_info();
+        const StringName class_name = property.class_name;
+        const bool is_known_class = ClassDB::class_exists(class_name) || ScriptServer::is_global_class(class_name);
+        if (property.type == Variant::OBJECT && is_known_class && class_name != StringName("Node")) {
+            CastNode* cast = alloc_node<CastNode>();
+            cast->operand = get_node;
+            cast->cast_type = build_type(property);
+            return cast;
+        }
+    }
+
     return get_node;
 
     // GetNodeNode* get_node = alloc_node<GetNodeNode>();
