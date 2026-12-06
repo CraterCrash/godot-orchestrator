@@ -22,7 +22,9 @@
 #include "common/property_utils.h"
 #include "common/settings.h"
 #include "common/string_utils.h"
+#include "core/godot/core_constants.h"
 #include "core/godot/object/class_db.h"
+#include "core/godot/variant/variant.h"
 #include "orchestration/annotation_registry.h"
 #include "orchestration/node_pin.h"
 #include "orchestration/nodes/branch.h"
@@ -1173,9 +1175,87 @@ OScriptParser::ExpressionNode* OScriptParser::build_expression(const Ref<OScript
             p_source_pin->get_pin_name()));
 }
 
+static bool find_enum_constant(const StringName& p_enum_class, int64_t p_value, StringName& r_base, StringName& r_constant) {
+    const String enum_class = p_enum_class;
+    if (enum_class.is_empty()) {
+        return false;
+    }
+
+    if (!enum_class.contains(".")) {
+        if (!GDE::CoreConstants::is_global_enum(p_enum_class)) {
+            return false;
+        }
+        for (const KeyValue<StringName, int64_t>& E : GDE::CoreConstants::get_enum_values(p_enum_class)) {
+            if (E.value == p_value) {
+                r_base = StringName();
+                r_constant = E.key;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    const PackedStringArray parts = enum_class.split(".", false);
+    if (parts.size() != 2) {
+        return false;
+    }
+
+    const StringName base = parts[0];
+    const StringName enum_name = parts[1];
+
+    const Variant::Type builtin_type = OScriptParser::get_builtin_type(base);
+    if (builtin_type < Variant::VARIANT_MAX) {
+        for (const StringName& enumeration : GDE::Variant::get_enumerations_for_enum(builtin_type, enum_name)) {
+            if (GDE::Variant::get_enum_value(builtin_type, enum_name, enumeration) == p_value) {
+                r_base = base;
+                r_constant = enumeration;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if (!ClassDB::class_exists(base)) {
+        return false;
+    }
+
+    for (const String& constant : ClassDB::class_get_enum_constants(base, enum_name)) {
+        if (ClassDB::class_get_integer_constant(base, constant) == p_value) {
+            r_base = base;
+            r_constant = constant;
+            return true;
+        }
+    }
+    return false;
+}
+
 OScriptParser::ExpressionNode* OScriptParser::build_literal(const Ref<OScriptNodePin>& p_pin) {
     ERR_FAIL_COND_V(p_pin.is_null(), nullptr);
-    return create_literal(p_pin->get_effective_default_value());
+
+    const Variant value = p_pin->get_effective_default_value();
+
+    // Emit an enum default the way GDScript users write it (Input.MOUSE_MODE_CAPTURED); a bare
+    // integer raises INT_AS_ENUM_WITHOUT_CAST and INT_AS_ENUM_WITHOUT_MATCH in the analyzer.
+    // Bitfields stay plain integers: combined flags match no single member, and the analyzer
+    // types bitfield parameters as int, so they raise no enum warnings.
+    const bool is_enum = p_pin->get_property_info().usage & PROPERTY_USAGE_CLASS_IS_ENUM;
+    if (is_enum && value.get_type() == Variant::INT) {
+        StringName base;
+        StringName constant;
+        if (find_enum_constant(p_pin->get_target_class(), value, base, constant)) {
+            if (base.is_empty()) {
+                return build_identifier(constant);
+            }
+
+            SubscriptNode* subscript = alloc_node<SubscriptNode>();
+            subscript->base = build_identifier(base);
+            subscript->attribute = build_identifier(constant);
+            subscript->is_attribute = true;
+            return subscript;
+        }
+    }
+
+    return create_literal(value);
 }
 
 OScriptParser::IdentifierNode* OScriptParser::build_identifier(const StringName& p_identifier, SuiteNode* p_override_suite) {
