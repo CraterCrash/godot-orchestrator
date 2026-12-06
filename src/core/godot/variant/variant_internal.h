@@ -153,8 +153,11 @@ namespace GDE {
                 const uint32_t src_type = static_cast<uint32_t>(get_type(p_src));
                 if (dst_type < godot::Variant::VARIANT_MAX && src_type < godot::Variant::VARIANT_MAX
                         && !NEEDS_DEINIT[dst_type] && !NEEDS_DEINIT[src_type]) {
-                    // memmove, so assigning a Variant to itself stays well defined.
-                    memmove(p_dst->_native_ptr(), p_src->_native_ptr(), sizeof(godot::Variant));
+                    // A fixed-size memcpy compiles to a few moves (GCC calls memmove instead). Assigning such a value to
+                    // itself changes nothing, so the same Variant is skipped rather than copied over itself.
+                    if (likely(p_dst != p_src)) {
+                        memcpy(p_dst->_native_ptr(), p_src->_native_ptr(), sizeof(godot::Variant));
+                    }
                     return;
                 }
             }
