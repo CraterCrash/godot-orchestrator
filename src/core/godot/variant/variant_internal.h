@@ -92,8 +92,11 @@ namespace GDE {
         /// Whether initialize() confirmed the layout. When false, callers must not rely on it.
         _FORCE_INLINE_ static bool is_layout_verified() { return _layout_verified; }
 
-        /// Constructs a <code>Variant</code> in-place based on the supplied <code>Variant::Type</code>
+        /// Makes the Variant a default value of the type, releasing its old value first like the engine's
+        /// VariantInternal::initialize. variant_construct writes into uninitialized memory, so without that a value
+        /// still held by the Variant (e.g. a String or a reference) would leak.
         _FORCE_INLINE_ static void initialize(godot::Variant* p_value, godot::Variant::Type p_type) {
+            destroy(p_value);
             GDExtensionCallError error;
             GDE_INTERFACE(variant_construct)(
                 static_cast<GDExtensionVariantType>(p_type),
