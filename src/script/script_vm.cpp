@@ -594,7 +594,27 @@ bool OScriptCompiledFunction::_object_script_inherits(GDExtensionObjectPtr p_obj
         return false;
     }
 
-    // Any other script (e.g. GDScript), or none, goes through the object's wrapper.
+    // Any other script (e.g. GDScript), or none. Its script is read through Object.get_script's method bind and
+    // compared by engine pointer, as looking up the object's and the script's wrappers each lock an engine mutex.
+    // The wrappers are only needed to walk the base scripts when the object's own script isn't the type.
+    static GDExtensionMethodBindPtr get_script = nullptr;
+    if (unlikely(!get_script)) {
+        const ClassMethodInfo* method = ExtensionDB::get_method("Object", "get_script");
+        ERR_FAIL_NULL_V(method, false);
+        get_script = method->bind;
+    }
+    {
+        Variant own_script;
+        GDE_INTERFACE(object_method_bind_ptrcall)(get_script, p_object, nullptr, &own_script);
+        const GDExtensionObjectPtr own_script_ptr = GDE::Variant::get_object_ptr(own_script);
+        if (!own_script_ptr) {
+            return false;
+        }
+        if (own_script_ptr == p_type->_owner) {
+            return true;
+        }
+    }
+
     Object* object = p_value.operator Object*();
     Script* script = object ? Ref<Script>(object->get_script()).ptr() : nullptr;
     while (script) {
@@ -881,6 +901,17 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
         }
     #define GET_NATIVE_CLASS_OPERAND(m_out, m_v, m_code_ofs) GET_OWN_CLASS_OPERAND(OScriptNativeClass, constant_native_classes, m_out, m_v, m_code_ofs)
     #define GET_OSCRIPT_OPERAND(m_out, m_v, m_code_ofs) GET_OWN_CLASS_OPERAND(OScript, constant_scripts, m_out, m_v, m_code_ofs)
+
+    // An operand as an engine Script (null if it isn't one). Constants were cast when the function was generated;
+    // anything else uses Object::cast_to, as engine classes can't be dynamic_cast (see GET_OBJECT_OPERAND).
+    #define GET_SCRIPT_OPERAND(m_out, m_v, m_code_ofs)                                                                  \
+        Script* m_out;                                                                                                  \
+        {                                                                                                               \
+            const int address = code_ptr[ip + 1 + (m_code_ofs)];                                                        \
+            m_out = ((address & ADDR_TYPE_MASK) >> ADDR_BITS) == ADDR_TYPE_CONSTANT                                     \
+                ? constant_script_types.ptr()[address & ADDR_MASK]                                                      \
+                : Object::cast_to<Script>((m_v)->operator Object*());                                                  \
+        }
 
     // GDExtension's ptrcall takes pointers to the raw values rather than Variants. The compiler only emits validated
     // method bind calls for builtin arguments of the exact parameter type, so each argument can point into its Variant.
@@ -1188,8 +1219,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(value, 1);
 
                 GET_VARIANT_PTR(type, 2);
-                GET_OBJECT_OPERAND(type_obj, type, 2);
-                Script* script_type = Object::cast_to<Script>(type_obj);
+                GET_SCRIPT_OPERAND(script_type, type, 2);
                 OSCRIPT_ERR_BREAK(!script_type);
 
                 bool was_freed = false;
@@ -1763,8 +1793,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 #ifdef DEBUG_ENABLED
                 GET_VARIANT_PTR(type, 2);
-                GET_OBJECT_OPERAND(type_obj, type, 2);
-                Script *base_type = Object::cast_to<Script>(type_obj);
+                GET_SCRIPT_OPERAND(base_type, type, 2);
                 OSCRIPT_ERR_BREAK(!base_type);
 
                 if (src->get_type() != Variant::OBJECT && src->get_type() != Variant::NIL) {
@@ -1873,8 +1902,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(dst, 1);
                 GET_VARIANT_PTR(to_type, 2);
 
-                GET_OBJECT_OPERAND(type_obj, to_type, 2);
-                Script *base_type = Object::cast_to<Script>(type_obj);
+                GET_SCRIPT_OPERAND(base_type, to_type, 2);
                 OSCRIPT_ERR_BREAK(!base_type);
 
                 #ifdef DEBUG_ENABLED
@@ -3187,8 +3215,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(r, 0);
 
                 GET_VARIANT_PTR(type, 1);
-                GET_OBJECT_OPERAND(type_obj, type, 1);
-                Script *base_type = Object::cast_to<Script>(type_obj);
+                GET_SCRIPT_OPERAND(base_type, type, 1);
                 OSCRIPT_ERR_BREAK(!base_type);
 
                 if (r->get_type() != Variant::OBJECT && r->get_type() != Variant::NIL) {

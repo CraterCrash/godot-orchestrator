@@ -318,6 +318,9 @@ private:
     // OScript operand, so they don't dynamic_cast the same constant each time they run.
     Vector<OScriptNativeClass*> constant_native_classes;
     Vector<OScript*> constant_scripts;
+    // The same constants as engine Scripts (null otherwise), for the script-typed opcodes. Object::cast_to asks the
+    // engine (is_class) each time, so it's done once here.
+    Vector<Script*> constant_script_types;
     Vector<StringName> global_names;
     Vector<GDExtensionPtrOperatorEvaluator> operator_funcs;
     Vector<GDExtensionPtrSetter> setters;

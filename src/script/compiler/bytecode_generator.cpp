@@ -658,12 +658,14 @@ OScriptCompiledFunction* OScriptBytecodeGenerator::write_end() {
 		function->constant_objects.resize(constant_map.size());
 		function->constant_native_classes.resize(constant_map.size());
 		function->constant_scripts.resize(constant_map.size());
+		function->constant_script_types.resize(constant_map.size());
 		for (int i = 0; i < function->constants.size(); i++) {
 			const Variant& constant = function->constants[i];
 			Object* object = constant.get_type() == Variant::OBJECT ? constant.operator Object*() : nullptr;
 			function->constant_objects.write[i] = object;
 			function->constant_native_classes.write[i] = dynamic_cast<OScriptNativeClass*>(object);
 			function->constant_scripts.write[i] = dynamic_cast<OScript*>(object);
+			function->constant_script_types.write[i] = Object::cast_to<Script>(object);
 		}
 	} else {
 		function->constants_ptr = nullptr;
@@ -671,6 +673,7 @@ OScriptCompiledFunction* OScriptBytecodeGenerator::write_end() {
 		function->constant_objects.clear();
 		function->constant_native_classes.clear();
 		function->constant_scripts.clear();
+		function->constant_script_types.clear();
 	}
 
 	if (name_map.size()) {
