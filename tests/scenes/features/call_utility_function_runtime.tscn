@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://cutilptrcall01"]
+
+[ext_resource type="Script" uid="uid://butilptrcall01" path="res://scenes/features/call_utility_function_runtime.torch" id="1_util"]
+
+[node name="CallUtilityFunctionRuntime" type="Node"]
+script = ExtResource("1_util")

@@ -22,17 +22,19 @@
 #include "core/godot/gdextension_compat.h"
 #include "script/compiler/compiled_function.h"
 
-MethodBind* OScriptNativeClass::_resolve_static_method_bind(const StringName& p_method) {
-    MethodBind** binding = _static_bindings.getptr(p_method);
+#include <godot_cpp/classes/class_db_singleton.hpp>
+#include <godot_cpp/templates/local_vector.hpp>
+
+GDExtensionMethodBindPtr OScriptNativeClass::_resolve_static_method_bind(const StringName& p_method) {
+    const GDExtensionMethodBindPtr* binding = _static_bindings.getptr(p_method);
     if (binding) {
         return *binding;
     }
 
-    MethodInfo mi;
-    MethodBind* bind = ExtensionDB::get_method(_name, p_method, &mi);
-    if (bind && mi.flags & METHOD_FLAG_STATIC) {
-        _static_bindings[p_method] = bind;
-        return bind;
+    const ClassMethodInfo* method = ExtensionDB::get_method(_name, p_method);
+    if (method && method->method.flags & METHOD_FLAG_STATIC) {
+        _static_bindings[p_method] = method->bind;
+        return method->bind;
     }
 
     return nullptr;
@@ -78,7 +80,7 @@ Variant OScriptNativeClass::instantiate() {
 
 Variant OScriptNativeClass::callp(const StringName& p_method, const Variant** p_args, int p_arg_count, GDExtensionCallError& r_error) {
     if (p_method != CoreStringName(new_)) {
-        const MethodBind* bind = _resolve_static_method_bind(p_method);
+        const GDExtensionMethodBindPtr bind = _resolve_static_method_bind(p_method);
         if (bind) {
             Variant ret;
             GDE_INTERFACE(object_method_bind_call)(
@@ -89,6 +91,26 @@ Variant OScriptNativeClass::callp(const StringName& p_method, const Variant** p_
                     &ret,
                     &r_error);
 
+            return ret;
+        }
+
+        if (ClassDB::class_has_method(_name, p_method)) {
+            // No method bind (e.g. a class from another extension), so call it by name through
+            // ClassDB.class_call_static(class, method, ...), which resolves it at runtime.
+            const Variant class_name = _name;
+            const Variant method_name = p_method;
+
+            LocalVector<const Variant*> args;
+            args.resize(p_arg_count + 2);
+            args[0] = &class_name;
+            args[1] = &method_name;
+            for (int i = 0; i < p_arg_count; i++) {
+                args[i + 2] = p_args[i];
+            }
+
+            Variant ret;
+            Variant class_db = ClassDBSingleton::get_singleton();
+            class_db.callp("class_call_static", args.ptr(), static_cast<int>(args.size()), ret, r_error);
             return ret;
         }
     }

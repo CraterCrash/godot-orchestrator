@@ -1,0 +1,5 @@
+OSCRIPT_TEST_FAILURE
+ERROR: Cannot call method 'get_child_count' on a null value.
+   at: _ready (res://scenes/errors/native_method_bind_null_base.torch:1)
+   OScript backtrace (most recent call first):
+       [0] _ready (res://scenes/errors/native_method_bind_null_base.torch:1)

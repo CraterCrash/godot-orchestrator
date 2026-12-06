@@ -1,0 +1,102 @@
+[orchestration type="OScript" format=4 uid="uid://butilinvarg01"]
+
+[obj type="OScriptFunction" id="OScriptFunction_ready"]
+guid = "C0000000-0000-4000-8000-0000000003B1"
+method = {
+"name": &"_ready",
+"flags": 8
+}
+id = 0
+
+[obj type="OScriptGraph" id="OScriptGraph_EventGraph"]
+graph_name = &"EventGraph"
+flags = 8
+nodes = Array[int]([0, 1, 2, 3])
+functions = Array[int]([0])
+
+[obj type="OScriptNodeEvent" id="OScriptNodeEvent_0"]
+function_id = "C0000000-0000-4000-8000-0000000003B1"
+id = 0
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_1"]
+variable_name = &"value"
+id = 1
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "value",
+"usage": 131074
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_2"]
+function_name = &"absi"
+flags = 33
+method = {
+"name": &"absi",
+"args": [{
+"name": &"x",
+"type": 2
+}],
+"return": {
+"type": 2
+},
+"flags": 1
+}
+id = 2
+pin_data = Array[Dictionary]([{
+"pin_name": &"x",
+"flags": 2,
+"type": 2
+}, {
+"pin_name": &"return_value",
+"dir": 1,
+"flags": 2,
+"type": 2
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_3"]
+function_name = &"print"
+flags = 33
+method = {
+"name": &"print",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 3
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptVariable" id="OScriptVariable_value"]
+name = "value"
+category = "Default"
+classification = "type:Nil"
+default_value = "text"
+
+[resource]
+base_type = &"Node"
+brief_description = "Calls absi() at runtime with a String held in an untyped variable."
+variables = Array[OScriptVariable]([SubResource("OScriptVariable_value")])
+functions = Array[OScriptFunction]([SubResource("OScriptFunction_ready")])
+connections = Array[int]([0, 0, 3, 0, 1, 0, 2, 0, 2, 0, 3, 1])
+nodes = Array[OScriptNode]([SubResource("OScriptNodeEvent_0"), SubResource("OScriptNodeVariableGet_1"), SubResource("OScriptNodeCallBuiltinFunction_2"), SubResource("OScriptNodeCallBuiltinFunction_3")])
+graphs = Array[OScriptGraph]([SubResource("OScriptGraph_EventGraph")])

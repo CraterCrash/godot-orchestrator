@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8typedchk02"]
+
+[ext_resource type="Script" uid="uid://c8typedchk01" path="res://scenes/features/typed_object_checks.torch" id="1_mb"]
+
+[node name="TypedObjectChecks" type="Node"]
+script = ExtResource("1_mb")

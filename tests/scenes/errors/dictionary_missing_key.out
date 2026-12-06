@@ -1,0 +1,5 @@
+OSCRIPT_TEST_FAILURE
+ERROR: Invalid access to property or key 'b' on a base object of type 'Dictionary'.
+   at: _ready (res://scenes/errors/dictionary_missing_key.torch:2)
+   OScript backtrace (most recent call first):
+       [0] _ready (res://scenes/errors/dictionary_missing_key.torch:1)

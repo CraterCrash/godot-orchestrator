@@ -1,0 +1,176 @@
+[orchestration type="OScript" format=4 uid="uid://c8nmbfreed01"]
+
+[obj type="OScriptFunction" id="OScriptFunction_ready"]
+guid = "9C3D4E5F-6071-4283-9495-B6C7D8E9FA0B"
+method = {
+"name": &"_ready",
+"flags": 8
+}
+id = 0
+
+[obj type="OScriptGraph" id="OScriptGraph_EventGraph"]
+graph_name = &"EventGraph"
+flags = 8
+nodes = Array[int]([0, 1, 2, 3, 4, 5])
+functions = Array[int]([0])
+
+[obj type="OScriptNodeEvent" id="OScriptNodeEvent_0"]
+function_id = "9C3D4E5F-6071-4283-9495-B6C7D8E9FA0B"
+id = 0
+size = Vector2(29, 41)
+position = Vector2(0, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}])
+
+[obj type="OScriptNodeNew" id="OScriptNodeNew_1"]
+class_name = "Node"
+id = 1
+size = Vector2(29, 41)
+position = Vector2(200, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"instance",
+"type": 24,
+"dir": 1,
+"flags": 2,
+"target_class": "Node",
+"dv": null
+}])
+
+[obj type="OScriptNodeVariableSet" id="OScriptNodeVariableSet_2"]
+variable_name = &"node"
+id = 2
+size = Vector2(29, 41)
+position = Vector2(400, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"node",
+"flags": 2050,
+"type": 24,
+"target_class": "Node"
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"value",
+"dir": 1,
+"flags": 1026,
+"type": 24,
+"target_class": "Node"
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_3"]
+variable_name = &"node"
+id = 3
+size = Vector2(29, 41)
+position = Vector2(600, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"type": 24,
+"dir": 1,
+"flags": 2050,
+"label": "node",
+"target_class": "Node"
+}])
+
+[obj type="OScriptNodeCallMemberFunction" id="OScriptNodeCallMemberFunction_4"]
+function_name = &"free"
+target_class_name = "Node"
+target_type = 24
+flags = 512
+method = {
+"name": &"free",
+"flags": 1
+}
+chain = false
+id = 4
+size = Vector2(29, 41)
+position = Vector2(800, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"target",
+"type": 24,
+"flags": 2050,
+"label": "Node",
+"target_class": "Node",
+"dv": null
+}])
+
+[obj type="OScriptNodeCallMemberFunction" id="OScriptNodeCallMemberFunction_5"]
+function_name = &"get_child_count"
+target_class_name = "Node"
+target_type = 24
+flags = 514
+method = {
+"name": &"get_child_count",
+"args": [{
+"name": &"include_internal",
+"type": 1
+}],
+"return": {
+"type": 2
+},
+"flags": 5
+}
+chain = false
+id = 5
+size = Vector2(29, 41)
+position = Vector2(1000, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"target",
+"type": 24,
+"flags": 2050,
+"label": "Node",
+"target_class": "Node",
+"dv": null
+}, {
+"pin_name": &"include_internal",
+"type": 1,
+"flags": 2,
+"dv": false
+}, {
+"pin_name": &"return_value",
+"dir": 1,
+"flags": 1026,
+"type": 2
+}])
+
+[obj type="OScriptVariable" id="OScriptVariable_node"]
+name = "node"
+category = "Default"
+classification = "class:Node"
+default_value = null
+
+[resource]
+base_type = &"Node"
+brief_description = "Calls an engine method on a Node-typed member after the node was freed."
+variables = Array[OScriptVariable]([SubResource("OScriptVariable_node")])
+functions = Array[OScriptFunction]([SubResource("OScriptFunction_ready")])
+connections = Array[int]([0, 0, 1, 0, 1, 0, 2, 0, 1, 1, 2, 1, 2, 0, 4, 0, 3, 0, 4, 1, 4, 0, 5, 0, 3, 0, 5, 1])
+nodes = Array[OScriptNode]([SubResource("OScriptNodeEvent_0"), SubResource("OScriptNodeNew_1"), SubResource("OScriptNodeVariableSet_2"), SubResource("OScriptNodeVariableGet_3"), SubResource("OScriptNodeCallMemberFunction_4"), SubResource("OScriptNodeCallMemberFunction_5")])
+graphs = Array[OScriptGraph]([SubResource("OScriptGraph_EventGraph")])
