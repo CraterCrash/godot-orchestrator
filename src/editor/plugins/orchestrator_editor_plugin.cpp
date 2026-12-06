@@ -153,6 +153,7 @@ void OrchestratorPlugin::_register_shortcuts() {
     ED_SHORTCUT("graph_editor/view_documentation", "View Documentation");
     ED_SHORTCUT("graph_editor/zoom_in", "Zoom In", KEY_KP_ADD);
     ED_SHORTCUT("graph_editor/zoom_out", "Zoom Out", KEY_KP_SUBTRACT);
+    ED_SHORTCUT("graph_editor/select_all", "Select All", OACCEL_KEY(KEY_MASK_CMD_OR_CTRL, KEY_A));
 
     ED_SHORTCUT("graph_editor/frame/set_frame_title", "Set Frame Title");
     ED_SHORTCUT("graph_editor/frame/set_comment_text", "Set Comment Text");
