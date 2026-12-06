@@ -642,7 +642,7 @@ static bool _is_utility_function_failure_value(const godot::Variant& p_value) {
 static void _call_utility_function_ptr(GDExtensionPtrUtilityFunction p_function, godot::Variant::Type p_return_type, godot::Variant& r_value, const void** p_args, int p_arg_count) {
     const GDExtensionConstTypePtr* args = reinterpret_cast<const GDExtensionConstTypePtr*>(p_args);
 
-    r_value = godot::Variant();
+    GDE::VariantInternal::clear(&r_value);
     if (p_return_type == godot::Variant::NIL) {
         p_function(&r_value, args, p_arg_count);
     } else if (p_return_type == godot::Variant::OBJECT) {
@@ -653,11 +653,15 @@ static void _call_utility_function_ptr(GDExtensionPtrUtilityFunction p_function,
         }
     } else {
         GDE::Variant::construct(p_return_type, r_value, nullptr, 0);
-        p_function(godot::VariantInternal::get_opaque_pointer(&r_value), args, p_arg_count);
+        p_function(GDE::VariantInternal::get_opaque_pointer(&r_value), args, p_arg_count);
     }
 }
 
 bool GDE::Variant::call_utility_function(const StringName& p_function, godot::Variant& r_value, ConstVariantPtrs p_args, int p_arg_count, GDExtensionCallError& r_error, String& r_reason) {
+    return call_utility_function(ExtensionDB::get_utility_function_info(p_function), p_function, r_value, p_args, p_arg_count, r_error, r_reason);
+}
+
+bool GDE::Variant::call_utility_function(const godot::FunctionInfo* p_info, const StringName& p_function, godot::Variant& r_value, ConstVariantPtrs p_args, int p_arg_count, GDExtensionCallError& r_error, String& r_reason) {
     // GDExtension does not expose the engine's Variant-based Variant::call_utility_function, only the pointer call
     // form. Pointer calls take each argument as a pointer to its raw value (int64_t*, String*, ...), except for
     // Variant and vararg parameters which take a Variant*. This does the same argument checks and conversions the
@@ -668,7 +672,8 @@ bool GDE::Variant::call_utility_function(const StringName& p_function, godot::Va
     r_error.argument = 0;
     r_error.expected = 0;
 
-    const FunctionInfo* info = ExtensionDB::get_utility_function_info(p_function);
+    // p_info is the function's ExtensionDB entry, resolved by the caller (the compiler resolves it once per call site).
+    const FunctionInfo* info = p_info;
     if (!info) {
         r_error.error = GDEXTENSION_CALL_ERROR_INVALID_METHOD;
         return false;
@@ -717,7 +722,7 @@ bool GDE::Variant::call_utility_function(const StringName& p_function, godot::Va
     for (int i = 0; i < arg_count; i++) {
         const godot::Variant* arg = p_args[i];
         const Type expected = info->method.arguments[i].type;
-        const Type actual = arg->get_type();
+        const Type actual = GDE::VariantInternal::get_type(arg);
 
         if (expected == godot::Variant::NIL) {
             arg_ptrs[i] = arg;
@@ -752,7 +757,7 @@ bool GDE::Variant::call_utility_function(const StringName& p_function, godot::Va
             break;
         }
 
-        arg_ptrs[i] = godot::VariantInternal::get_opaque_pointer(arg);
+        arg_ptrs[i] = GDE::VariantInternal::get_opaque_pointer(arg);
     }
 
     if (valid) {

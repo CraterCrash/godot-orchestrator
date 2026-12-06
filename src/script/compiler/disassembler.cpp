@@ -906,7 +906,7 @@ void OScriptCompiledFunction::disassemble(const Vector<String>& p_code_lines, Ve
 				}
 				text += ")";
 
-				incr = 4 + argc;
+				incr = 5 + argc;
 			} break;
 			case OPCODE_CALL_UTILITY_VALIDATED: {
 				int instr_var_args = code_ptr[++ip];

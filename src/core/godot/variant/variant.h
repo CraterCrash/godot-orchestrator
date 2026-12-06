@@ -39,6 +39,10 @@ std::vector<Variant> varray(VarArgs... p_args) {
     return values;
 }
 
+namespace godot {
+    struct FunctionInfo;
+}
+
 namespace GDE {
     struct Variant {
         using ConstVariantPtrs = const godot::Variant**;
@@ -113,6 +117,7 @@ namespace GDE {
         static bool has_utility_function(const StringName& p_function);
         static bool has_utility_function_return_value(const StringName& p_function);
         static bool call_utility_function(const StringName& p_function, godot::Variant& r_value, ConstVariantPtrs p_args, int p_arg_count, GDExtensionCallError& r_error, String& r_reason);
+        static bool call_utility_function(const godot::FunctionInfo* p_info, const StringName& p_function, godot::Variant& r_value, ConstVariantPtrs p_args, int p_arg_count, GDExtensionCallError& r_error, String& r_reason);
         static bool call_utility_function(const StringName& p_function, godot::Variant& r_value, ConstVariantPtrs p_args, int p_arg_count, GDExtensionCallError& r_error);
         static MethodInfo get_utility_function_method_info(const StringName& p_function);
         static int get_utility_function_argument_count(const StringName& p_function);

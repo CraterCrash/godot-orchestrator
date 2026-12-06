@@ -2603,7 +2603,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
             OPCODE(OPCODE_CALL_UTILITY) {
                 LOAD_INSTRUCTION_ARGS
-                CHECK_SPACE(3 + instr_arg_count);
+                CHECK_SPACE(4 + instr_arg_count);
 
                 ip += instr_arg_count;
 
@@ -2618,9 +2618,14 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 // GDExtension doesn't expose the engine's Variant::call_utility_function, so this checks and converts
                 // the arguments itself and makes a pointer call (see GDE::Variant::call_utility_function).
+                // The compiler resolved the function's ExtensionDB entry, or left -1 to look it up by name.
+                const int info_index = code_ptr[ip + 3];
+                OSCRIPT_ERR_BREAK(info_index >= utility_infos_count);
+                const FunctionInfo* info = info_index >= 0 ? utility_infos_ptr[info_index] : ExtensionDB::get_utility_function_info(function);
+
                 String reason;
                 GDExtensionCallError error;
-                if (!GDE::Variant::call_utility_function(function, *dst, argptrs, argc, error, reason)) {
+                if (!GDE::Variant::call_utility_function(info, function, *dst, argptrs, argc, error, reason)) {
                     #ifdef DEBUG_ENABLED
                     if (!reason.is_empty()) {
                         error_text = reason;
@@ -2631,7 +2636,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     OPCODE_BREAK;
                 }
 
-                ip += 3;
+                ip += 4;
             }
             DISPATCH_OPCODE;
 

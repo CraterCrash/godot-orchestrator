@@ -262,6 +262,16 @@ int OScriptBytecodeGenerator::get_method_bind_pos(const ClassMethodInfo* p_metho
     return pos;
 }
 
+int OScriptBytecodeGenerator::get_utility_info_pos(const FunctionInfo* p_info) {
+    if (utility_info_map.has(p_info)) {
+        return utility_info_map[p_info];
+    }
+
+    const int pos = utility_info_map.size();
+    utility_info_map[p_info] = pos;
+    return pos;
+}
+
 int OScriptBytecodeGenerator::get_lambda_function_pos(OScriptCompiledFunction* p_function) {
     if (lambdas_map.has(p_function)) {
         return lambdas_map[p_function];
@@ -829,6 +839,18 @@ OScriptCompiledFunction* OScriptBytecodeGenerator::write_end() {
 	} else {
 		function->methods_ptr = nullptr;
 		function->methods_count = 0;
+	}
+
+	if (utility_info_map.size()) {
+		function->utility_infos.resize(utility_info_map.size());
+		function->utility_infos_ptr = function->utility_infos.ptrw();
+		function->utility_infos_count = utility_info_map.size();
+		for (const KeyValue<const FunctionInfo*, int>& E : utility_info_map) {
+			function->utility_infos.write[E.value] = E.key;
+		}
+	} else {
+		function->utility_infos_ptr = nullptr;
+		function->utility_infos_count = 0;
 	}
 
 	if (lambdas_map.size()) {
@@ -1739,6 +1761,10 @@ void OScriptBytecodeGenerator::write_call_utility(const Address& p_target, const
         append(ct.target);
         append(p_arguments.size());
         append(p_function);
+        // Deviation from GDScript: the function's ExtensionDB entry, resolved here rather than on each call, or -1 to
+        // look it up by name at run time.
+        const FunctionInfo* info = ExtensionDB::get_utility_function_info(p_function);
+        append(info ? get_utility_info_pos(info) : -1);
         ct.cleanup();
     }
 }

@@ -117,6 +117,7 @@ class OScriptBytecodeGenerator : public OScriptCodeGenerator {
     RBMap<GDExtensionPtrConstructor, int> constructors_map;
     RBMap<GDExtensionPtrBuiltInMethod, int> built_in_methods_map;
     RBMap<const ClassMethodInfo*, int> method_bind_map;
+    RBMap<const FunctionInfo*, int> utility_info_map;
     RBMap<OScriptCompiledFunction*, int> lambdas_map;
 
     #ifdef DEBUG_ENABLED
@@ -179,6 +180,7 @@ class OScriptBytecodeGenerator : public OScriptCodeGenerator {
     int get_constructor_pos(GDExtensionPtrConstructor p_constructor);
     int get_builtin_method_pos(GDExtensionPtrBuiltInMethod p_method);
     int get_method_bind_pos(const ClassMethodInfo* p_method);
+    int get_utility_info_pos(const FunctionInfo* p_info);
     int get_lambda_function_pos(OScriptCompiledFunction* p_function);
 
     CallTarget get_call_target(const Address& p_target, Variant::Type p_type = Variant::NIL);
