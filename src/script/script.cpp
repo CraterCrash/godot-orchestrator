@@ -855,8 +855,8 @@ Error OScript::_reload(bool p_keep_state) {
             _err_print_error(
                 "OScript::reload",
                 path.is_empty() ? "built-in" : path.utf8().get_data(),
-                parser.get_errors().front()->get().node_id,
-                "Parser Error: " + parser.get_errors().front()->get().message);
+                e->get().node_id,
+                "Parser Error: " + e->get().message);
             e = e->next();
         }
 
