@@ -1278,7 +1278,17 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(dst, 2);
 
                 bool valid;
-                *dst = src->get(*index, &valid);
+                if (likely(dst != src && dst != index)) {
+                    // Deviation from GDScript: godot-cpp's Variant::get returns a temporary that's then copied into dst
+                    // and destroyed. The engine writes the value straight into dst instead (it always writes one, NIL
+                    // when the access is invalid), unless dst is also an operand and must outlive the read.
+                    GDE::VariantInternal::destroy(dst);
+                    GDExtensionBool engine_valid = false;
+                    GDE_INTERFACE(variant_get)(src, index, dst, &engine_valid);
+                    valid = engine_valid;
+                } else {
+                    *dst = src->get(*index, &valid);
+                }
 
                 #ifdef DEBUG_ENABLED
                 if (!valid) {
