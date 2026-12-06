@@ -136,5 +136,21 @@ namespace GDE {
             }
             p_value->~Variant();
         }
+
+        /// Same as <code>*p_dst = *p_src</code>, which in godot-cpp is three calls into the engine. When neither value
+        /// has anything to destroy or reference count, the engine's copy is the value bytes, so they're copied directly.
+        _FORCE_INLINE_ static void assign(godot::Variant* p_dst, const godot::Variant* p_src) {
+            if (likely(_layout_verified)) {
+                const uint32_t dst_type = static_cast<uint32_t>(get_type(p_dst));
+                const uint32_t src_type = static_cast<uint32_t>(get_type(p_src));
+                if (dst_type < godot::Variant::VARIANT_MAX && src_type < godot::Variant::VARIANT_MAX
+                        && !NEEDS_DEINIT[dst_type] && !NEEDS_DEINIT[src_type]) {
+                    // memmove, so assigning a Variant to itself stays well defined.
+                    memmove(p_dst->_native_ptr(), p_src->_native_ptr(), sizeof(godot::Variant));
+                    return;
+                }
+            }
+            *p_dst = *p_src;
+        }
     };
 }

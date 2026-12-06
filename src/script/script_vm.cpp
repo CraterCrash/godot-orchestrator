@@ -1520,7 +1520,8 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(dst, 0);
                 GET_VARIANT_PTR(src, 1);
 
-                *dst = *src;
+                // Deviation from GDScript: values with nothing to destroy are copied without calling into the engine.
+                GDE::VariantInternal::assign(dst, src);
 
                 ip += 3;
             }
