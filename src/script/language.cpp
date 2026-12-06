@@ -1135,7 +1135,7 @@ bool OScriptLanguage::debug_break_parse(const String& p_file, int p_node, const 
     return false;
 }
 
-void OScriptLanguage::enter_function(CallLevel* p_level, OScriptInstance* p_instance, OScriptCompiledFunction* p_function, Variant* p_stack, int* p_ip, int* p_node) {
+void OScriptLanguage::enter_function(CallLevel* p_level, OScriptInstance* p_instance, OScriptCompiledFunction* p_function, Variant* p_stack, int* p_node) {
     if (!track_call_stack) {
         return;
     }
@@ -1165,7 +1165,6 @@ void OScriptLanguage::enter_function(CallLevel* p_level, OScriptInstance* p_inst
     p_level->stack = p_stack;
     p_level->instance = p_instance;
     p_level->function = p_function;
-    p_level->ip = p_ip;
     p_level->node = p_node;
 
     _call_stack_size++;

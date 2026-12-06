@@ -69,7 +69,6 @@ class OScriptLanguage : public ScriptLanguageExtension {
         Variant* stack{ nullptr };
         OScriptCompiledFunction* function{ nullptr };
         OScriptInstance* instance{ nullptr };
-        int* ip{ nullptr };
         int* node{ nullptr };
         CallLevel* prev{ nullptr };
     };
@@ -214,7 +213,7 @@ public:
     // Debugging
     bool debug_break(const String& p_error, bool p_allow_continue = true);
     bool debug_break_parse(const String& p_file, int p_node, const String& p_error);
-    void enter_function(CallLevel* p_level, OScriptInstance* p_instance, OScriptCompiledFunction* p_function, Variant* p_stack, int* p_ip, int* p_node);
+    void enter_function(CallLevel* p_level, OScriptInstance* p_instance, OScriptCompiledFunction* p_function, Variant* p_stack, int* p_node);
     void exit_function();
 
     // Profiling

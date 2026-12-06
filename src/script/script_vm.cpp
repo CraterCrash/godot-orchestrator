@@ -652,6 +652,11 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
     int ip = 0;
     int node = initial_node;
 
+    // Deviation from GDScript: local copies so the dispatch path doesn't reload them through `this` after every
+    // store or call, which the compiler must assume could modify the members.
+    int* const code_ptr = this->code_ptr;
+    const int code_size = this->code_size;
+
     if (p_state) {
         // Use existing state that is supplied for await.
         stack = reinterpret_cast<Variant*>(p_state->stack.ptrw());
@@ -799,7 +804,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
     String error_text;
 
     OScriptLanguage::CallLevel call_level;
-    OScriptLanguage::get_singleton()->enter_function(&call_level, p_instance, this, stack, &ip, &node);
+    OScriptLanguage::get_singleton()->enter_function(&call_level, p_instance, this, stack, &node);
 
     #ifdef DEBUG_ENABLED
     #define OSCRIPT_ERR_BREAK(m_cond) {                                                                                 \
