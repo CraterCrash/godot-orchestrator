@@ -57,6 +57,14 @@
       "description": "Builds Orchestrator for Linux using editor."
     },
     {
+      "name": "linux-editor-dev",
+      "inherits": "linux-editor",
+      "description": "Builds Orchestrator for Linux using editor with debug symbols, for local development.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
       "name": "windows-default",
       "inherits": "default",
       "generator": "Ninja",
@@ -78,6 +86,14 @@
       "description": "Builds Orchestrator for Windows using editor."
     },
     {
+      "name": "windows-editor-dev",
+      "inherits": "windows-editor",
+      "description": "Builds Orchestrator for Windows using editor with debug symbols, for local development.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
       "name": "macos-default",
       "inherits": "default",
       "hidden": true,
@@ -96,6 +112,14 @@
       "name": "macos-editor",
       "inherits": ["default-editor", "macos-default"],
       "description": "Builds Orchestrator for macOS using editor."
+    },
+    {
+      "name": "macos-editor-dev",
+      "inherits": "macos-editor",
+      "description": "Builds Orchestrator for macOS using editor with debug symbols, for local development.",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
     },
     {
       "name": "ios-default",
