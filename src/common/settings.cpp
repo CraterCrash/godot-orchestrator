@@ -295,6 +295,7 @@ void OrchestratorSettings::_initialize_settings() {
     GLOBAL_DEF_BASIC(PropertyInfo(Variant::BOOL, "interface/editor/graph/grid_enabled"), true);
     GLOBAL_DEF_BASIC(PropertyInfo(Variant::STRING, "interface/editor/graph/grid_pattern", PROPERTY_HINT_ENUM, "Dots,Lines"), "Dots");
     GLOBAL_DEF_BASIC(PropertyInfo(Variant::BOOL, "interface/editor/graph/grid_snapping_enabled"), true);
+    GLOBAL_DEF_BASIC(PropertyInfo(Variant::INT, "interface/editor/graph/grid_snapping_distance", PROPERTY_HINT_RANGE, "2,100,1"), 20);
     GLOBAL_DEF_BASIC(PropertyInfo(Variant::BOOL, "interface/editor/graph/show_advanced_tooltips"), false);
     GLOBAL_DEF_BASIC(PropertyInfo(Variant::BOOL, "interface/editor/graph/show_autowire_selection_dialog"), true);
     GLOBAL_DEF_BASIC(PropertyInfo(Variant::BOOL, "interface/editor/graph/show_minimap"), false);
