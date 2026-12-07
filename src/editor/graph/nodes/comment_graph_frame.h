@@ -48,7 +48,6 @@ class OrchestratorEditorGraphFrame : public GraphFrame {
         Ref<StyleBox> titlebar;
         Ref<Font> font;
         int font_size = 0;
-        Color font_color;
         String icon_name;
     } theme_cache;
 
@@ -75,6 +74,9 @@ class OrchestratorEditorGraphFrame : public GraphFrame {
     //~ End GraphFrame Signals
 
     void _update_theme();
+    void _update_colors();
+    Color _get_graph_background_color() const;
+    Color _get_effective_tint_color(const Color& p_graph_background) const;
 
     void _toggle_autoshrink();
     void _toggle_tint();
