@@ -292,6 +292,7 @@ void OrchestratorSettings::_initialize_settings() {
     GLOBAL_DEF_BASIC(PropertyInfo(Variant::FLOAT, "interface/editor/graph/connection_line_spacing", PROPERTY_HINT_RANGE, "0,32,1"), 8.0);
     GLOBAL_DEF_BASIC(PropertyInfo(Variant::BOOL, "interface/editor/graph/confirm_on_delete"), true);
     GLOBAL_DEF_BASIC(PropertyInfo(Variant::BOOL, "interface/editor/graph/disconnect_control_flow_when_dragged"), true);
+    GLOBAL_DEF_BASIC(PropertyInfo(Variant::STRING, "interface/editor/graph/frame_drop_behavior", PROPERTY_HINT_ENUM, "Move to Frame,Keep Current Frame"), "Move to Frame");
     GLOBAL_DEF_BASIC(PropertyInfo(Variant::BOOL, "interface/editor/graph/grid_enabled"), true);
     GLOBAL_DEF_BASIC(PropertyInfo(Variant::STRING, "interface/editor/graph/grid_pattern", PROPERTY_HINT_ENUM, "Dots,Lines"), "Dots");
     GLOBAL_DEF_BASIC(PropertyInfo(Variant::BOOL, "interface/editor/graph/grid_snapping_enabled"), true);
