@@ -157,6 +157,7 @@ private:
     bool _resizable_by_default = true;
     bool _show_overlay_action_tooltips = true;
     bool _disconnect_control_flow_when_dragged = true;
+    bool _move_to_frame_on_drop = true;
     bool _moving_selection = false;
     bool _pending_nodes_changed_event = false;
     bool _edited = false;
@@ -221,6 +222,9 @@ protected:
     //~ End OrchestratorEditorGraphFrame Signals
 
     void _graph_elements_linked_to_frame_request(const Array& p_elements, const StringName& p_frame_name);
+    void _move_dragged_elements_to_frame();
+    bool _has_dragged_ancestor_frame(const StringName& p_element_name);
+    bool _is_attached_within(const StringName& p_element_name, const StringName& p_frame_name);
     void _detach_node_from_frame(const StringName& p_node_name);
     void _save_frame_attachments(OrchestratorEditorGraphFrame* p_frame);
     void _restore_frame_attachments();
