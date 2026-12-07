@@ -125,6 +125,70 @@ void OrchestratorEditorGraphFrame::_update_theme() {
     end_bulk_theme_override();
 }
 
+void OrchestratorEditorGraphFrame::_update_colors() {
+    const Color graph_background = _get_graph_background_color();
+
+    // The frame body is either the tint or the editor's GraphFrame panel, drawn over the graph.
+    Color panel_color = Color(0, 0, 0, 0.2f);
+    if (_comment.is_valid() && _comment->is_tint_color_enabled()) {
+        panel_color = _get_effective_tint_color(graph_background);
+        if (!get_tint_color().is_equal_approx(panel_color)) {
+            set_tint_color(panel_color);
+        }
+    } else {
+        const Ref<StyleBoxFlat> panel_sb = SceneUtils::get_editor_stylebox(SceneStringName(panel), "GraphFrame");
+        if (panel_sb.is_valid()) {
+            panel_color = panel_sb->get_bg_color();
+        }
+    }
+
+    const bool light_background = graph_background.blend(panel_color).get_luminance() > 0.5f;
+    const Color contrast_color = light_background ? Color(0.1f, 0.1f, 0.1f) : Color(1.f, 1.f, 1.f);
+
+    // A text color left at its default follows the frame background, an explicit one is kept as-is.
+    Color text_color = contrast_color;
+    if (_comment.is_valid()) {
+        const Color model_color = _comment->get_comments_text_color();
+        if (!model_color.is_equal_approx(OScriptNodeComment::get_default_comments_text_color())) {
+            text_color = model_color;
+        }
+    }
+
+    if (_comments_text) {
+        _comments_text->add_theme_color_override(SceneStringName(font_color), text_color);
+    }
+
+    if (_title_label) {
+        _title_label->add_theme_color_override(SceneStringName(font_color), contrast_color);
+    }
+
+    _placeholder->add_theme_color_override(SceneStringName(font_color), Color(contrast_color, 0.4f));
+}
+
+Color OrchestratorEditorGraphFrame::_get_graph_background_color() const {
+    Color background = SceneUtils::get_editor_color("base_color");
+
+    const Ref<StyleBoxFlat> graph_sb = SceneUtils::get_editor_stylebox(SceneStringName(panel), "GraphEdit");
+    if (graph_sb.is_valid()) {
+        background = background.blend(graph_sb->get_bg_color());
+    }
+
+    background.a = 1.f;
+    return background;
+}
+
+Color OrchestratorEditorGraphFrame::_get_effective_tint_color(const Color& p_graph_background) const {
+    const Color tint = _comment->get_tint_color();
+    if (!tint.is_equal_approx(OScriptNodeComment::get_default_tint_color())) {
+        return tint;
+    }
+
+    // A tint left at its default follows the theme's comment color. Light backgrounds need a
+    // stronger wash for the frame to remain visible.
+    const Color comment_color = ORCHESTRATOR_GET("interface/theme/node_colors/comment", Color(0.4f, 0.4f, 0.4f));
+    return Color(comment_color, p_graph_background.get_luminance() > 0.5f ? 0.3f : tint.a);
+}
+
 void OrchestratorEditorGraphFrame::_toggle_autoshrink() {
     if (_comment.is_valid()) {
         _comment->set_autoshrink_enabled(!_comment->is_autoshrink_enabled());
@@ -324,10 +388,6 @@ void OrchestratorEditorGraphFrame::_update_from_model() {
         set_tint_color_enabled(_comment->is_tint_color_enabled());
     }
 
-    if (is_tint_color_enabled() && !get_tint_color().is_equal_approx(_comment->get_tint_color())) {
-        set_tint_color(_comment->get_tint_color());
-    }
-
     if (theme_cache.icon_name != _comment->get_icon()) {
         theme_cache.icon_name = _comment->get_icon();
 
@@ -353,20 +413,14 @@ void OrchestratorEditorGraphFrame::_update_from_model() {
     }
 
     if (_comments_text) {
-        if (theme_cache.font_size != _comment->get_comments_text_font_size()
-                || !theme_cache.font_color.is_equal_approx(_comment->get_comments_text_color())) {
+        int font_size = _comment->get_comments_text_font_size();
+        if (font_size == 0) {
+            font_size = 14;
+        }
 
-            theme_cache.font_size = _comment->get_comments_text_font_size();
-            if (theme_cache.font_size == 0) {
-                theme_cache.font_size = 14;
-            }
-
-            theme_cache.font_color = _comment->get_comments_text_color();
-
-            _comments_text->begin_bulk_theme_override();
+        if (theme_cache.font_size != font_size) {
+            theme_cache.font_size = font_size;
             _comments_text->add_theme_font_size_override(SceneStringName(font_size), theme_cache.font_size);
-            _comments_text->add_theme_color_override(SceneStringName(font_color), theme_cache.font_color);
-            _comments_text->end_bulk_theme_override();
 
             // Forces a recomputation of the static label comments after font resize
             _comments_text->update_minimum_size();
@@ -376,6 +430,7 @@ void OrchestratorEditorGraphFrame::_update_from_model() {
         _update_comments_text(get_size());
     }
 
+    _update_colors();
     _update_placeholder_visibility();
     _apply_panel_expand_margin_deferred();
 
@@ -440,6 +495,7 @@ void OrchestratorEditorGraphFrame::_notification(int p_what) {
     switch (p_what) {
         case NOTIFICATION_THEME_CHANGED: {
             _update_theme();
+            _update_colors();
             break;
         }
     }
@@ -500,7 +556,6 @@ OrchestratorEditorGraphFrame::OrchestratorEditorGraphFrame() {
 
     _placeholder = memnew(Label);
     _placeholder->set_text("Drag and drop nodes here to attach them.");
-    _placeholder->add_theme_color_override(SceneStringName(font_color), Color(1, 1, 1, 0.4f));
     _placeholder->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
     add_child(_placeholder);
 
