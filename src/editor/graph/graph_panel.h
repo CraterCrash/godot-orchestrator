@@ -222,6 +222,8 @@ protected:
 
     void _graph_elements_linked_to_frame_request(const Array& p_elements, const StringName& p_frame_name);
     void _detach_node_from_frame(const StringName& p_node_name);
+    void _detach_selected_from_frames();
+    bool _is_any_selected_attached_to_frame();
     void _save_frame_attachments(OrchestratorEditorGraphFrame* p_frame);
     void _restore_frame_attachments();
     void _restore_frame_attachments(OrchestratorEditorGraphFrame* p_frame);

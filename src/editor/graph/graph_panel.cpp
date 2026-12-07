@@ -463,12 +463,12 @@ void OrchestratorEditorGraphPanel::_show_node_context_menu(OrchestratorEditorGra
     menu->add_icon_shortcut("ActionCopy", ED_ACTION_SHORTCUT("ui_copy", "Copy"), callable_mp_this(_copy_nodes_request));
     menu->add_icon_shortcut("Duplicate", ED_ACTION_SHORTCUT("ui_graph_duplicate", "Duplicate"), callable_mp_this(_duplicate_nodes_request));
 
-    GraphFrame* parent_frame = get_element_frame(p_node->get_name());
+    const bool can_detach = _is_any_selected_attached_to_frame();
 
     if (is_reroute) {
-        if (parent_frame != nullptr) {
+        if (can_detach) {
             menu->add_separator("Organization");
-            menu->add_shortcut(ED_GET_SHORTCUT("graph_editor/detach_from_frame"), callable_mp_this(_detach_node_from_frame).bind(p_node->get_name()));
+            menu->add_shortcut(ED_GET_SHORTCUT("graph_editor/detach_from_frame"), callable_mp_this(_detach_selected_from_frames));
         }
 
         menu->set_position(p_node->get_screen_position() + p_position * get_zoom());
@@ -495,7 +495,7 @@ void OrchestratorEditorGraphPanel::_show_node_context_menu(OrchestratorEditorGra
     }
 
     menu->add_separator("Organization");
-    menu->add_shortcut(ED_GET_SHORTCUT("graph_editor/detach_from_frame"), callable_mp_this(_detach_node_from_frame).bind(p_node->get_name()), { .visible = parent_frame != nullptr });
+    menu->add_shortcut(ED_GET_SHORTCUT("graph_editor/detach_from_frame"), callable_mp_this(_detach_selected_from_frames), { .visible = can_detach });
 
     const bool can_expand = cast_to<OScriptNodeCallScriptFunction>(script_node.ptr()) != nullptr;
     const bool can_collapse = cast_to<OScriptNodeEvent>(script_node.ptr()) == nullptr;
@@ -1762,10 +1762,9 @@ void OrchestratorEditorGraphPanel::_show_frame_context_menu(OrchestratorEditorGr
     menu->add_icon_shortcut("Duplicate", ED_ACTION_SHORTCUT("ui_graph_duplicate", "Duplicate"), callable_mp_this(_duplicate_nodes_request));
     p_frame->build_context_menu(menu);
 
-    GraphFrame* parent_frame = get_element_frame(p_frame->get_name());
-    if (parent_frame != nullptr) {
+    if (_is_any_selected_attached_to_frame()) {
         menu->add_separator();
-        menu->add_shortcut(ED_GET_SHORTCUT("graph_editor/detach_from_frame"), callable_mp_this(_detach_node_from_frame).bind(p_frame->get_name()));
+        menu->add_shortcut(ED_GET_SHORTCUT("graph_editor/detach_from_frame"), callable_mp_this(_detach_selected_from_frames));
     }
 
     menu->set_position(p_frame->get_screen_position() + p_position * get_zoom());
@@ -1795,6 +1794,45 @@ void OrchestratorEditorGraphPanel::_detach_node_from_frame(const StringName& p_n
 
         _set_edited(true);
     }
+}
+
+void OrchestratorEditorGraphPanel::_detach_selected_from_frames() {
+    // Each element leaves its direct parent frame only, matching the engine's own graph editors.
+    Vector<OrchestratorEditorGraphFrame*> affected_frames;
+    bool detached = false;
+
+    for (GraphElement* element : get_selected<GraphElement>()) {
+        const StringName element_name = element->get_name();
+        GraphFrame* parent_frame = get_element_frame(element_name);
+        if (parent_frame == nullptr) {
+            continue;
+        }
+
+        detach_graph_element_from_frame(element_name);
+        detached = true;
+
+        OrchestratorEditorGraphFrame* frame = cast_to<OrchestratorEditorGraphFrame>(parent_frame);
+        if (frame != nullptr && !affected_frames.has(frame)) {
+            affected_frames.push_back(frame);
+        }
+    }
+
+    for (OrchestratorEditorGraphFrame* frame : affected_frames) {
+        _save_frame_attachments(frame);
+    }
+
+    if (detached) {
+        _set_edited(true);
+    }
+}
+
+bool OrchestratorEditorGraphPanel::_is_any_selected_attached_to_frame() {
+    for (GraphElement* element : get_selected<GraphElement>()) {
+        if (get_element_frame(element->get_name()) != nullptr) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void OrchestratorEditorGraphPanel::_save_frame_attachments(OrchestratorEditorGraphFrame* p_frame) {
@@ -3277,11 +3315,7 @@ void OrchestratorEditorGraphPanel::_shortcut_input(const Ref<InputEvent>& p_even
             } else if (ED_IS_SHORTCUT("graph_editor/refresh_nodes", p_event)) {
                 _refresh_selected_nodes();
             } else if (ED_IS_SHORTCUT("graph_editor/detach_from_frame", p_event)) {
-                for (GraphElement* element : get_selected<GraphElement>()) {
-                    if (get_element_frame(element->get_name())) {
-                        _detach_node_from_frame(element->get_name());
-                    }
-                }
+                _detach_selected_from_frames();
             } else if (ED_IS_SHORTCUT("graph_editor/collapse_to_function", p_event)) {
                 _collapse_selected_nodes_to_function();
             } else {
