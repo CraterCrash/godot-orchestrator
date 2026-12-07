@@ -2456,6 +2456,7 @@ void OrchestratorEditorGraphPanel::_restore_edit_state() {
 
     set_minimap_enabled(state.get("minimap", false));
     set_snapping_enabled(state.get("snapping", true));
+    set_snapping_distance(CLAMP(int(state.get("snapping_distance", get_snapping_distance())), 2, 100));
 
     _markers->load_state(state);
 
@@ -4056,6 +4057,7 @@ Variant OrchestratorEditorGraphPanel::get_edit_state() const {
     panel_state["selections"] = selections;
     panel_state["minimap"] = is_minimap_enabled();
     panel_state["snapping"] = is_snapping_enabled();
+    panel_state["snapping_distance"] = get_snapping_distance();
     panel_state["grid"] = is_showing_grid();
     panel_state["grid_pattern"] = get_grid_pattern();
 
@@ -4202,6 +4204,7 @@ OrchestratorEditorGraphPanel::OrchestratorEditorGraphPanel() {
     set_show_arrange_button(ORCHESTRATOR_GET("interface/editor/graph/show_arrange_button", false));
     set_show_grid(ORCHESTRATOR_GET("interface/editor/graph/grid_enabled", true));
     set_snapping_enabled(ORCHESTRATOR_GET("interface/editor/graph/grid_snapping_enabled", true));
+    set_snapping_distance(CLAMP(int(ORCHESTRATOR_GET("interface/editor/graph/grid_snapping_distance", 20)), 2, 100));
     set_right_disconnects(true);
     set_show_zoom_label(true);
 
