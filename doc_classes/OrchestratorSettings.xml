@@ -73,6 +73,9 @@
         <member name="interface/editor/graph/disconnect_control_flow_when_dragged" type="bool" setter="" getter="" default="true">
             When dragging a node, automatically break its execution (control flow) connections.
         </member>
+        <member name="interface/editor/graph/frame_drop_behavior" type="String" setter="" getter="" default="&quot;Move to Frame&quot;">
+            Controls what happens when nodes or comment frames are dragged and dropped onto a comment frame. [code]Move to Frame[/code] attaches them to the innermost frame under the cursor, moving them out of the frame they were attached to. [code]Keep Current Frame[/code] matches Godot's own graph editors, where only elements not attached to any frame are attached and others must be detached first.
+        </member>
         <member name="interface/editor/graph/grid_enabled" type="bool" setter="" getter="" default="true">
             Show the background grid in the graph editor.
         </member>
