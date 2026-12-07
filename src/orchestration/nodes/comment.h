@@ -30,11 +30,11 @@ class OScriptNodeComment : public OScriptNode {
 
     String _icon_path;
 
-    Color _tint_color = Color(0.6, 0.6, 0.6, 0.05);
+    Color _tint_color = get_default_tint_color();
     bool _tint_color_enabled = true;
 
     String _comments;
-    Color _comments_color = Color(1.0, 1.0, 1.0, 1.0);
+    Color _comments_color = get_default_comments_text_color();
     int _comments_font_size = 0;
 
     bool _autoshink_enabled = true;
@@ -73,6 +73,9 @@ public:
 
     String get_comments_text() const { return _comments; }
     void set_comments_text(const String& p_comments);
+
+    static Color get_default_tint_color() { return Color(0.6, 0.6, 0.6, 0.05); }
+    static Color get_default_comments_text_color() { return Color(1.0, 1.0, 1.0, 1.0); }
 
     Color get_comments_text_color() const { return _comments_color; }
     void set_comments_text_color(const Color& p_comments_color);
