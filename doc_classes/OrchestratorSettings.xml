@@ -79,6 +79,9 @@
         <member name="interface/editor/graph/grid_pattern" type="String" setter="" getter="" default="&quot;Dots&quot;">
             The pattern used to draw the graph background grid: [code]Dots[/code] or [code]Lines[/code].
         </member>
+        <member name="interface/editor/graph/grid_snapping_distance" type="int" setter="" getter="" default="20">
+            The default grid snapping distance, in pixels, for newly opened graphs. A distance changed in a graph's toolbar is remembered for that graph.
+        </member>
         <member name="interface/editor/graph/grid_snapping_enabled" type="bool" setter="" getter="" default="true">
             Snap nodes to the grid when moving them in the graph editor.
         </member>
