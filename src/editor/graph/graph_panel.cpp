@@ -342,6 +342,10 @@ void OrchestratorEditorGraphPanel::_begin_node_move() {
 void OrchestratorEditorGraphPanel::_end_node_move() {
     _moving_selection = false;
 
+    if (_move_to_frame_on_drop) {
+        _move_dragged_elements_to_frame();
+    }
+
     // Wires are not re-planned while dragging, so the moved nodes settle into lanes now
     _queue_connection_lanes_update();
 }
@@ -1776,12 +1780,115 @@ void OrchestratorEditorGraphPanel::_graph_elements_linked_to_frame_request(const
     if (OrchestratorEditorGraphFrame* frame = find_frame(p_frame_name)) {
         for (int i = 0; i < p_elements.size(); i++) {
             const StringName element_name = p_elements[i];
+            if (_is_attached_within(p_frame_name, element_name)) {
+                // A frame dropped onto one of its own nested frames would otherwise form a cycle
+                continue;
+            }
             attach_graph_element_to_frame(element_name, p_frame_name);
         }
 
         _save_frame_attachments(frame);
         _set_edited(true);
     }
+}
+
+void OrchestratorEditorGraphPanel::_move_dragged_elements_to_frame() {
+    Vector<GraphElement*> dragged;
+    for (GraphElement* element : get_selected<GraphElement>()) {
+        if (element->is_draggable()) {
+            dragged.push_back(element);
+        }
+    }
+
+    if (dragged.is_empty()) {
+        return;
+    }
+
+    // Nested frames are ordered above their parents, so the first hit is the innermost frame.
+    // Frames travelling with the drag, directly or through a dragged ancestor, are not drop targets.
+    const Vector2 mouse_position = get_local_mouse_position();
+    OrchestratorEditorGraphFrame* target = nullptr;
+    for (int i = get_child_count() - 1; i >= 0; i--) {
+        OrchestratorEditorGraphFrame* frame = cast_to<OrchestratorEditorGraphFrame>(get_child(i));
+        if (frame == nullptr || !frame->is_visible() || dragged.has(frame) || _has_dragged_ancestor_frame(frame->get_name())) {
+            continue;
+        }
+
+        // Elements are scaled by the zoom, which Control::get_rect does not account for
+        const Rect2 frame_rect(frame->get_position(), frame->get_size() * frame->get_scale());
+        if (frame_rect.has_point(mouse_position)) {
+            target = frame;
+            break;
+        }
+    }
+
+    if (target == nullptr) {
+        return;
+    }
+
+    const StringName target_name = target->get_name();
+
+    Vector<OrchestratorEditorGraphFrame*> affected_frames;
+    for (GraphElement* element : dragged) {
+        const StringName element_name = element->get_name();
+
+        // An element whose frame is also being dragged travels with that frame and keeps its parent
+        if (_has_dragged_ancestor_frame(element_name)) {
+            continue;
+        }
+
+        GraphFrame* parent_frame = get_element_frame(element_name);
+        if (parent_frame == target) {
+            continue;
+        }
+
+        if (parent_frame != nullptr) {
+            // Attaching does not release the previous frame, so the element must leave it first
+            detach_graph_element_from_frame(element_name);
+
+            OrchestratorEditorGraphFrame* previous = cast_to<OrchestratorEditorGraphFrame>(parent_frame);
+            if (previous != nullptr && !affected_frames.has(previous)) {
+                affected_frames.push_back(previous);
+            }
+        }
+
+        attach_graph_element_to_frame(element_name, target_name);
+        if (!affected_frames.has(target)) {
+            affected_frames.push_back(target);
+        }
+    }
+
+    if (affected_frames.is_empty()) {
+        return;
+    }
+
+    for (OrchestratorEditorGraphFrame* frame : affected_frames) {
+        _save_frame_attachments(frame);
+    }
+
+    _set_edited(true);
+}
+
+bool OrchestratorEditorGraphPanel::_has_dragged_ancestor_frame(const StringName& p_element_name) {
+    GraphFrame* ancestor = get_element_frame(p_element_name);
+    while (ancestor != nullptr) {
+        if (ancestor->is_selected() && ancestor->is_draggable()) {
+            return true;
+        }
+        ancestor = get_element_frame(ancestor->get_name());
+    }
+    return false;
+}
+
+bool OrchestratorEditorGraphPanel::_is_attached_within(const StringName& p_element_name, const StringName& p_frame_name) {
+    GraphFrame* ancestor = get_element_frame(p_element_name);
+    while (ancestor != nullptr) {
+        if (ancestor->get_name() == p_frame_name) {
+            return true;
+        }
+        ancestor = get_element_frame(ancestor->get_name());
+    }
+    return false;
 }
 
 void OrchestratorEditorGraphPanel::_detach_node_from_frame(const StringName& p_node_name) {
@@ -2214,6 +2321,7 @@ void OrchestratorEditorGraphPanel::_settings_changed() {
     _show_overlay_action_tooltips = ORCHESTRATOR_GET("interface/editor/graph/show_overlay_action_tooltips", true);
     _disconnect_control_flow_when_dragged = ORCHESTRATOR_GET("interface/editor/graph/disconnect_control_flow_when_dragged", true);
     _show_advanced_tooltips= ORCHESTRATOR_GET("interface/editor/graph/show_advanced_tooltips", false);
+    _move_to_frame_on_drop = String(ORCHESTRATOR_GET("interface/editor/graph/frame_drop_behavior", "Move to Frame")) == "Move to Frame";
 
     _update_connection_line_style();
 
