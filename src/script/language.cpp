@@ -23,6 +23,7 @@
 #include "common/settings.h"
 #include "common/string_utils.h"
 #include "core/godot/core_constants.h"
+#include "core/godot/object/engine_singletons.h"
 #include "core/godot/variant/variant.h"
 #include "core/typedefs.h"
 #ifdef TOOLS_ENABLED
@@ -159,7 +160,7 @@ void OScriptLanguage::_init() {
 
     // Populate singletons
     for (const String& singleton_class : Engine::get_singleton()->get_singleton_list()) {
-        _add_global(singleton_class, Engine::get_singleton()->get_singleton(singleton_class));
+        _add_global(singleton_class, GDE::EngineSingletons::get(singleton_class));
     }
 
     #ifdef DEBUG_ENABLED
@@ -590,7 +591,7 @@ void OScriptLanguage::_reload_all_scripts()
             // Reload all pointers to existing singletons so that tool scripts can work with reloaded extensions.
             for (const String& singleton_name : Engine::get_singleton()->get_singleton_list()) {
                 if (globals.has(singleton_name)) {
-                    Object* singleton = Engine::get_singleton()->get_singleton(singleton_name);
+                    Object* singleton = GDE::EngineSingletons::get(singleton_name);
                     _add_global(singleton_name, singleton);
                 }
             }

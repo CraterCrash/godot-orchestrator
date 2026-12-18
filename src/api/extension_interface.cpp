@@ -19,6 +19,7 @@
 #include "api/extension_db.h"
 #include "common/guid.h"
 #include "common/variant_struct_schema.h"
+#include "core/godot/object/engine_singletons.h"
 #include "core/register_core_types.h"
 #include "editor/register_editor_types.h"
 #include "orchestration/register_orchestration_types.h"
@@ -75,6 +76,10 @@ namespace orchestrator {
         }
         if (p_level == MODULE_INITIALIZATION_LEVEL_CORE) {
             unregister_core_singletons();
+
+            // Engine singletons outlive this library; release the bindings we hold on them so the
+            // engine does not call into unloaded code when it destroys them, see GH-1864.
+            GDE::EngineSingletons::release_bindings();
 
             ExtensionDB::destroy();
             Guid::cleanup();
