@@ -40,7 +40,7 @@ Variant OrchestratorEditorGraphPinNumber::_read_control_value() {
         }
         case Variant::INT: {
             if (text_value.is_valid_int()) {
-                const int value = text_value.to_int();
+                const int64_t value = text_value.to_int();
                 callable_mp_this(_update_control_value).bind(value).call_deferred();
                 return value;
             }
