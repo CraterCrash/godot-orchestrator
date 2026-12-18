@@ -16,6 +16,7 @@
 //
 #include "script/compiler/compiler.h"
 
+#include "api/extension_db.h"
 #include "common/dictionary_utils.h"
 #include "common/error_list.h"
 #include "core/godot/config/project_settings_cache.h"
@@ -32,15 +33,15 @@
 #include "script/script_server.h"
 #include "script/utility_functions.h"
 
+#include <godot_cpp/classes/class_db_singleton.hpp>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/engine_debugger.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 
 // todo:
-//  Currently GodotCPP does not allow GDExtension code to lookup MethodBind pointers from the engine.
-//  This causes errors during validating method call lookup, so this define excludes making sure calls
-//  until such time that GodotCPP allows this.
-// #define ALLOW_VALIDATED_METHOD_CALL
+//  Engine method binds are called through GDExtension's ptrcall when the arguments are known to match exactly, see
+//  can_use_validate_call() for what that path supports.
+#define ALLOW_VALIDATED_METHOD_CALL
 
 static bool is_exact_type(const PropertyInfo &p_par_type, const OScriptDataType &p_arg_type) {
     if (!p_arg_type.has_type()) {
@@ -71,21 +72,40 @@ static bool is_exact_type(const PropertyInfo &p_par_type, const OScriptDataType 
 }
 
 #ifdef ALLOW_VALIDATED_METHOD_CALL
-static bool can_use_validate_call(const MethodBind *p_method, const Vector<OScriptCodeGenerator::Address> &p_arguments) {
+static bool can_use_validate_call(const ClassMethodInfo* p_method, const Vector<OScriptCodeGenerator::Address>& p_arguments) {
     ERR_FAIL_NULL_V_MSG(p_method, false, "Cannot use validated method call, method lookup failed");
 
-    if (p_method->is_vararg()) {
+    const MethodInfo& info = p_method->method;
+    if (info.flags & METHOD_FLAG_VARARG) {
         // Validated call won't work with vararg methods.
         return false;
     }
-    if (p_method->get_argument_count() != p_arguments.size()) {
+    if (info.arguments.size() != p_arguments.size()) {
         // Validated call won't work with default arguments.
         return false;
     }
 
-    MethodInfo info;
-    GDE::ClassDB::get_method_info(p_method->get_instance_class(), p_method->get_name(), info);
+    if (info.arguments.size() > OScriptCompiledFunction::MAX_VALIDATED_CALL_ARGS) {
+        // The VM converts the arguments into a fixed-size array.
+        return false;
+    }
+
+    // GDExtension's ptrcall takes pointers to the raw values. The VM can point into a Variant for builtin types, but
+    // objects are passed as engine pointers, and Ref<T> returns hand back a reference that would have to be released,
+    // so those keep using the Variant method bind call.
+    if (p_method->has_return && info.return_val.type == Variant::OBJECT) {
+        return false;
+    }
+
     for (uint64_t i = 0; i < info.arguments.size(); i++) {
+        if (info.arguments[i].type == Variant::OBJECT) {
+            return false;
+        }
+        // Unlike GDScript, typed containers also keep the Variant call: through ptrcall the engine converts a
+        // mismatched container into an empty one instead of failing the call with an argument error.
+        if (info.arguments[i].hint == PROPERTY_HINT_ARRAY_TYPE || info.arguments[i].hint == PROPERTY_HINT_DICTIONARY_TYPE) {
+            return false;
+        }
         if (!is_exact_type(info.arguments[i], p_arguments[i].type)) {
             return false;
         }
@@ -920,7 +940,10 @@ Error OScriptCompiler::parse_block(CompilerContext& p_context, const OScriptPars
 				if (for_n->list && for_n->list->type == OScriptParser::Node::CALL) {
 					OScriptParser::CallNode *call = static_cast<OScriptParser::CallNode *>(for_n->list);
 					if (call->get_callee_type() == OScriptParser::Node::IDENTIFIER) {
-						if (static_cast<OScriptParser::IdentifierNode *>(call->callee)->name == StringName("range")) {
+						// The For Loop and For Each nodes iterate over "_oscript_internal_range", which is OScript's
+						// "range" (same arguments, exclusive end), so it gets the same optimization.
+						const StringName& callee_name = static_cast<OScriptParser::IdentifierNode *>(call->callee)->name;
+						if (callee_name == StringName("range") || callee_name == StringName("_oscript_internal_range")) {
 							range_call = call;
 						}
 					}
@@ -1592,18 +1615,21 @@ OScriptCodeGenerator::Address OScriptCompiler::parse_expression(CompilerContext&
 							// Native method, use faster path.
 							OScriptCodeGenerator::Address self;
 							self.mode = OScriptCodeGenerator::Address::SELF;
+						    const ClassMethodInfo* method = ExtensionDB::get_method(p_context.script->native->get_name(), call->function_name);
+							if (!method) {
+								// No method bind (e.g. a class from another extension, or a virtual), so call it by name.
+								generator->write_call(result, self, call->function_name, arguments);
+							}
 						    #ifdef ALLOW_VALIDATED_METHOD_CALL
-						    MethodBind* method = ClassDB::get_method(p_context.script->native->get_name(), call->function_name);
-							if (can_use_validate_call(method, arguments)) {
+							else if (can_use_validate_call(method, arguments)) {
 								// Exact arguments, use validated call.
 								generator->write_call_method_bind_validated(result, self, method, arguments);
-							} else {
+							}
+						    #endif
+							else {
 								// Not exact arguments, but still can use method bind call.
 								generator->write_call_method_bind(result, self, method, arguments);
 							}
-						    #else
-						    generator->write_call(result, self, call->function_name, arguments);
-						    #endif
 						} else if (call->is_static || p_context.is_static || (p_context.function_node && p_context.function_node->is_static) || call->function_name == StringName("new")) {
 							OScriptCodeGenerator::Address self;
 							self.mode = OScriptCodeGenerator::Address::CLASS;
@@ -1632,18 +1658,26 @@ OScriptCodeGenerator::Address OScriptCompiler::parse_expression(CompilerContext&
 								// It's a static native method call.
 							    StringName class_name = static_cast<OScriptParser::IdentifierNode *>(subscript->base)->name;
 							    stamp_provenance();
+								const ClassMethodInfo* method = ExtensionDB::get_method(class_name, subscript->attribute->name);
+								if (!method) {
+									// No method bind (e.g. a class from another extension), so call it by name through
+									// ClassDB.class_call_static(class, method, ...), which resolves it at runtime.
+									Vector<OScriptCodeGenerator::Address> static_args;
+									static_args.push_back(p_context.add_constant(class_name));
+									static_args.push_back(p_context.add_constant(subscript->attribute->name));
+									static_args.append_array(arguments);
+									const OScriptCodeGenerator::Address class_db = p_context.add_constant(ClassDBSingleton::get_singleton());
+									generator->write_call(result, class_db, "class_call_static", static_args);
+								}
 							    #ifdef ALLOW_VALIDATED_METHOD_CALL
-								MethodBind *method = ClassDB::get_method(class_name, subscript->attribute->name);
-								if (can_use_validate_call(method, arguments)) {
+								else if (can_use_validate_call(method, arguments)) {
 									// Exact arguments, use validated call.
 									generator->write_call_native_static_validated(result, method, arguments);
-								} else {
-									// Not exact arguments, use regular static call
-									generator->write_call_native_static(result, class_name, subscript->attribute->name, arguments);
 								}
-							    #else
-							    generator->write_call_native_static(result, class_name, subscript->attribute->name, arguments);
 							    #endif
+								else {
+									generator->write_call_native_static(result, method, arguments);
+								}
 							} else {
 								OScriptCodeGenerator::Address base = parse_expression(p_context, r_error, subscript->base);
 								if (r_error) {
@@ -1660,22 +1694,22 @@ OScriptCodeGenerator::Address OScriptCompiler::parse_expression(CompilerContext&
 									} else {
 										class_name = base.type.native_type == StringName() ? base.type.script_type->get_instance_base_type() : base.type.native_type;
 									}
-								    #ifdef ALLOW_VALIDATED_METHOD_CALL
-									if (OScriptAnalyzer::class_exists(class_name) && ClassDB::class_has_method(class_name, call->function_name)) {
-										MethodBind *method = ClassDB::get_method(class_name, call->function_name);
-										if (can_use_validate_call(method, arguments)) {
-											// Exact arguments, use validated call.
-											generator->write_call_method_bind_validated(result, base, method, arguments);
-										} else {
-											// Not exact arguments, but still can use method bind call.
-											generator->write_call_method_bind(result, base, method, arguments);
-										}
-									} else {
+									const ClassMethodInfo* method = OScriptAnalyzer::class_exists(class_name) ? ExtensionDB::get_method(class_name, call->function_name) : nullptr;
+									if (!method) {
+										// No method bind (e.g. a script function, a class from another extension, or a
+										// virtual), so call it by name.
 										generator->write_call(result, base, call->function_name, arguments);
 									}
-								    #else
-								    generator->write_call(result, base, call->function_name, arguments);
+								    #ifdef ALLOW_VALIDATED_METHOD_CALL
+									else if (can_use_validate_call(method, arguments)) {
+										// Exact arguments, use validated call.
+										generator->write_call_method_bind_validated(result, base, method, arguments);
+									}
 								    #endif
+									else {
+										// Not exact arguments, but still can use method bind call.
+										generator->write_call_method_bind(result, base, method, arguments);
+									}
 								} else if (base.type.kind == OScriptDataType::BUILTIN) {
 									generator->write_call_builtin_type(result, base, base.type.builtin_type, call->function_name, arguments);
 								} else {
@@ -1714,8 +1748,14 @@ OScriptCodeGenerator::Address OScriptCompiler::parse_expression(CompilerContext&
 			OScriptCodeGenerator::Address result = p_context.add_temporary(resolve_type(get_node->get_datatype(), p_context.script));
 
             stamp_provenance();
-			MethodBind *get_node_method = ClassDB::get_method("Node", "get_node");
-			generator->write_call_method_bind_validated(result, OScriptCodeGenerator::Address(OScriptCodeGenerator::Address::SELF), get_node_method, args);
+			// Validated method bind calls aren't usable yet (see ALLOW_VALIDATED_METHOD_CALL), so this uses the Variant
+			// method bind call, or a call by name if the bind can't be resolved.
+			const OScriptCodeGenerator::Address self(OScriptCodeGenerator::Address::SELF);
+			if (const ClassMethodInfo* get_node_method = ExtensionDB::get_method("Node", "get_node")) {
+				generator->write_call_method_bind(result, self, get_node_method, args);
+			} else {
+				generator->write_call(result, self, "get_node", args);
+			}
 
 			return result;
 		}
@@ -2863,6 +2903,10 @@ Error OScriptCompiler::prepare_compilation(OScript* p_script, const OScriptParse
 
     parsing_classes.insert(p_script);
 
+    #ifdef DEBUG_ENABLED
+    p_script->old_member_indices = p_script->member_indices;
+    #endif
+
     p_script->clearing = true;
     p_script->cancel_pending_functions(true);
     p_script->native = Ref<OScriptNativeClass>();
@@ -3256,11 +3300,6 @@ Error OScriptCompiler::compile_class(OScript* p_script, const OScriptParser::Cla
                     si->_script = Ref<OScript>(p_script);
                     si->_owner = E->get();
 
-                    // Hot reloading
-                    for (const KeyValue<StringName, OScript::MemberInfo>& F : p_script->member_indices) {
-                        si->_member_indices_cache[F.key] = F.value.index;
-                    }
-
                     GDExtensionCallError error;
                     p_script->initializer->call(si, nullptr, 0, error);
                     if (error.error != GDEXTENSION_CALL_OK) {
@@ -3297,6 +3336,11 @@ Error OScriptCompiler::compile_class(OScript* p_script, const OScriptParser::Cla
     }
 
     p_script->_static_default_init();
+
+    #ifdef DEBUG_ENABLED
+    p_script->old_member_indices.clear();
+    #endif
+
     p_script->_valid = true;
 
     return OK;

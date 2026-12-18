@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8getkey02"]
+
+[ext_resource type="Script" uid="uid://c8getkey01" path="res://scenes/features/get_keyed.torch" id="1_gk"]
+
+[node name="GetKeyed" type="Node"]
+script = ExtResource("1_gk")

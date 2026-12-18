@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8itslot02"]
+
+[ext_resource type="Script" uid="uid://c8itslot01" path="res://scenes/features/iterator_slot_release.torch" id="1_is"]
+
+[node name="IteratorSlotRelease" type="Node"]
+script = ExtResource("1_is")

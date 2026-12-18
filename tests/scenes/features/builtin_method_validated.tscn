@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8bimeth02"]
+
+[ext_resource type="Script" uid="uid://c8bimeth01" path="res://scenes/features/builtin_method_validated.torch" id="1_mb"]
+
+[node name="BuiltinMethodValidated" type="Node"]
+script = ExtResource("1_mb")

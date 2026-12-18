@@ -1,0 +1,5 @@
+OSCRIPT_TEST_FAILURE
+ERROR: Invalid access to property or key 'x' on a base object of type 'int'.
+   at: _ready (res://scenes/errors/get_named_invalid_base.torch:2)
+   OScript backtrace (most recent call first):
+       [0] _ready (res://scenes/errors/get_named_invalid_base.torch:1)

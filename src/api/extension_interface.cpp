@@ -22,6 +22,7 @@
 #include "core/register_core_types.h"
 #include "editor/register_editor_types.h"
 #include "orchestration/register_orchestration_types.h"
+#include "core/godot/variant/variant_internal.h"
 #include "script/register_script_types.h"
 
 #include <gdextension_interface.h>
@@ -35,6 +36,9 @@ namespace orchestrator {
         if (p_level == MODULE_INITIALIZATION_LEVEL_CORE) {
             ExtensionDB::create();
             register_core_singletons();
+
+            // The script VM relies on parts of the engine's Variant layout; check them before any script runs.
+            GDE::VariantInternal::initialize();
 
             #ifdef DEBUG_ENABLED
             // The struct schema promises that Type(components...) reconstructs a value; hold it to that.

@@ -1,0 +1,657 @@
+[orchestration type="OScript" format=4 uid="uid://c8getkey01"]
+
+[obj type="OScriptFunction" id="OScriptFunction_ready"]
+guid = "1B2C3D4E-5F60-4718-89AB-CDEF01234567"
+method = {
+"name": &"_ready",
+"flags": 8
+}
+id = 0
+
+[obj type="OScriptGraph" id="OScriptGraph_EventGraph"]
+graph_name = &"EventGraph"
+flags = 8
+nodes = Array[int]([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28])
+functions = Array[int]([0])
+
+[obj type="OScriptNodeEvent" id="OScriptNodeEvent_0"]
+function_id = "1B2C3D4E-5F60-4718-89AB-CDEF01234567"
+id = 0
+size = Vector2(29, 41)
+position = Vector2(0, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_1"]
+variable_name = &"arr"
+id = 1
+size = Vector2(29, 41)
+position = Vector2(100, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "arr",
+"type": 28
+}])
+
+[obj type="OScriptNodeArrayGet" id="OScriptNodeArrayGet_2"]
+id = 2
+size = Vector2(29, 41)
+position = Vector2(200, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"array",
+"type": 28,
+"flags": 2,
+"dv": []
+}, {
+"pin_name": &"index",
+"type": 2,
+"flags": 2,
+"dv": 1
+}, {
+"pin_name": &"element",
+"dir": 1,
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_3"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 3
+size = Vector2(29, 41)
+position = Vector2(300, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_4"]
+variable_name = &"arr"
+id = 4
+size = Vector2(29, 41)
+position = Vector2(400, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "arr",
+"type": 28
+}])
+
+[obj type="OScriptNodeArrayGet" id="OScriptNodeArrayGet_5"]
+id = 5
+size = Vector2(29, 41)
+position = Vector2(500, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"array",
+"type": 28,
+"flags": 2,
+"dv": []
+}, {
+"pin_name": &"index",
+"type": 2,
+"flags": 2,
+"dv": -1
+}, {
+"pin_name": &"element",
+"dir": 1,
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_6"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 6
+size = Vector2(29, 41)
+position = Vector2(600, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_7"]
+variable_name = &"u"
+id = 7
+size = Vector2(29, 41)
+position = Vector2(700, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "u",
+"usage": 131078
+}])
+
+[obj type="OScriptNodeArrayGet" id="OScriptNodeArrayGet_8"]
+id = 8
+size = Vector2(29, 41)
+position = Vector2(800, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"array",
+"type": 28,
+"flags": 2,
+"dv": []
+}, {
+"pin_name": &"index",
+"type": 2,
+"flags": 2,
+"dv": 0
+}, {
+"pin_name": &"element",
+"dir": 1,
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_9"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 9
+size = Vector2(29, 41)
+position = Vector2(900, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_10"]
+variable_name = &"d"
+id = 10
+size = Vector2(29, 41)
+position = Vector2(1000, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "d",
+"type": 27
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_13"]
+variable_name = &"key"
+id = 13
+size = Vector2(29, 41)
+position = Vector2(1300, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "key",
+"type": 4
+}])
+
+[obj type="OScriptNodeArrayGet" id="OScriptNodeArrayGet_11"]
+id = 11
+size = Vector2(29, 41)
+position = Vector2(1100, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"array",
+"type": 28,
+"flags": 2,
+"dv": []
+}, {
+"pin_name": &"index",
+"type": 2,
+"flags": 2,
+"dv": 0
+}, {
+"pin_name": &"element",
+"dir": 1,
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_12"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 12
+size = Vector2(29, 41)
+position = Vector2(1200, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_14"]
+variable_name = &"d"
+id = 14
+size = Vector2(29, 41)
+position = Vector2(1400, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "d",
+"type": 27
+}])
+
+[obj type="OScriptNodeArrayGet" id="OScriptNodeArrayGet_15"]
+id = 15
+size = Vector2(29, 41)
+position = Vector2(1500, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"array",
+"type": 28,
+"flags": 2,
+"dv": []
+}, {
+"pin_name": &"index",
+"type": 2,
+"flags": 2,
+"dv": 2
+}, {
+"pin_name": &"element",
+"dir": 1,
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_16"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 16
+size = Vector2(29, 41)
+position = Vector2(1600, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_17"]
+variable_name = &"pi"
+id = 17
+size = Vector2(29, 41)
+position = Vector2(1700, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "pi",
+"type": 31
+}])
+
+[obj type="OScriptNodeArrayGet" id="OScriptNodeArrayGet_18"]
+id = 18
+size = Vector2(29, 41)
+position = Vector2(1800, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"array",
+"type": 28,
+"flags": 2,
+"dv": []
+}, {
+"pin_name": &"index",
+"type": 2,
+"flags": 2,
+"dv": 2
+}, {
+"pin_name": &"element",
+"dir": 1,
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_19"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 19
+size = Vector2(29, 41)
+position = Vector2(1900, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_20"]
+variable_name = &"s"
+id = 20
+size = Vector2(29, 41)
+position = Vector2(2000, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "s",
+"type": 4
+}])
+
+[obj type="OScriptNodeArrayGet" id="OScriptNodeArrayGet_21"]
+id = 21
+size = Vector2(29, 41)
+position = Vector2(2100, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"array",
+"type": 28,
+"flags": 2,
+"dv": []
+}, {
+"pin_name": &"index",
+"type": 2,
+"flags": 2,
+"dv": 1
+}, {
+"pin_name": &"element",
+"dir": 1,
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_22"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 22
+size = Vector2(29, 41)
+position = Vector2(2200, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_23"]
+variable_name = &"v"
+id = 23
+size = Vector2(29, 41)
+position = Vector2(2300, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "v",
+"type": 5
+}])
+
+[obj type="OScriptNodeArrayGet" id="OScriptNodeArrayGet_24"]
+id = 24
+size = Vector2(29, 41)
+position = Vector2(2400, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"array",
+"type": 28,
+"flags": 2,
+"dv": []
+}, {
+"pin_name": &"index",
+"type": 2,
+"flags": 2,
+"dv": 1
+}, {
+"pin_name": &"element",
+"dir": 1,
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_25"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 25
+size = Vector2(29, 41)
+position = Vector2(2500, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_26"]
+variable_name = &"c"
+id = 26
+size = Vector2(29, 41)
+position = Vector2(2600, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "c",
+"type": 20
+}])
+
+[obj type="OScriptNodeArrayGet" id="OScriptNodeArrayGet_27"]
+id = 27
+size = Vector2(29, 41)
+position = Vector2(2700, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"array",
+"type": 28,
+"flags": 2,
+"dv": []
+}, {
+"pin_name": &"index",
+"type": 2,
+"flags": 2,
+"dv": 2
+}, {
+"pin_name": &"element",
+"dir": 1,
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_28"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 28
+size = Vector2(29, 41)
+position = Vector2(2800, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptVariable" id="OScriptVariable_arr"]
+name = "arr"
+category = "Default"
+classification = "type:Array"
+default_value = [10, 20, 30]
+
+[obj type="OScriptVariable" id="OScriptVariable_u"]
+name = "u"
+category = "Default"
+classification = "type:Nil"
+default_value = [7, 8, 9]
+
+[obj type="OScriptVariable" id="OScriptVariable_d"]
+name = "d"
+category = "Default"
+classification = "type:Dictionary"
+default_value = {
+"k": 5,
+2: "two"
+}
+
+[obj type="OScriptVariable" id="OScriptVariable_key"]
+name = "key"
+category = "Default"
+classification = "type:String"
+default_value = "k"
+
+[obj type="OScriptVariable" id="OScriptVariable_pi"]
+name = "pi"
+category = "Default"
+classification = "type:PackedInt32Array"
+default_value = PackedInt32Array(4, 5, 6)
+
+[obj type="OScriptVariable" id="OScriptVariable_s"]
+name = "s"
+category = "Default"
+classification = "type:String"
+default_value = "hello"
+
+[obj type="OScriptVariable" id="OScriptVariable_v"]
+name = "v"
+category = "Default"
+classification = "type:Vector2"
+default_value = Vector2(3, 4)
+
+[obj type="OScriptVariable" id="OScriptVariable_c"]
+name = "c"
+category = "Default"
+classification = "type:Color"
+default_value = Color(0.5, 0.25, 0.125, 1)
+
+[resource]
+base_type = &"Node"
+brief_description = "Reading elements by index or key from typed and untyped values."
+variables = Array[OScriptVariable]([SubResource("OScriptVariable_arr"), SubResource("OScriptVariable_u"), SubResource("OScriptVariable_d"), SubResource("OScriptVariable_key"), SubResource("OScriptVariable_pi"), SubResource("OScriptVariable_s"), SubResource("OScriptVariable_v"), SubResource("OScriptVariable_c")])
+functions = Array[OScriptFunction]([SubResource("OScriptFunction_ready")])
+connections = Array[int]([1, 0, 2, 0, 0, 0, 3, 0, 2, 0, 3, 1, 4, 0, 5, 0, 3, 0, 6, 0, 5, 0, 6, 1, 7, 0, 8, 0, 6, 0, 9, 0, 8, 0, 9, 1, 13, 0, 11, 1, 10, 0, 11, 0, 9, 0, 12, 0, 11, 0, 12, 1, 14, 0, 15, 0, 12, 0, 16, 0, 15, 0, 16, 1, 17, 0, 18, 0, 16, 0, 19, 0, 18, 0, 19, 1, 20, 0, 21, 0, 19, 0, 22, 0, 21, 0, 22, 1, 23, 0, 24, 0, 22, 0, 25, 0, 24, 0, 25, 1, 26, 0, 27, 0, 25, 0, 28, 0, 27, 0, 28, 1])
+nodes = Array[OScriptNode]([SubResource("OScriptNodeEvent_0"), SubResource("OScriptNodeVariableGet_1"), SubResource("OScriptNodeArrayGet_2"), SubResource("OScriptNodeCallBuiltinFunction_3"), SubResource("OScriptNodeVariableGet_4"), SubResource("OScriptNodeArrayGet_5"), SubResource("OScriptNodeCallBuiltinFunction_6"), SubResource("OScriptNodeVariableGet_7"), SubResource("OScriptNodeArrayGet_8"), SubResource("OScriptNodeCallBuiltinFunction_9"), SubResource("OScriptNodeVariableGet_10"), SubResource("OScriptNodeVariableGet_13"), SubResource("OScriptNodeArrayGet_11"), SubResource("OScriptNodeCallBuiltinFunction_12"), SubResource("OScriptNodeVariableGet_14"), SubResource("OScriptNodeArrayGet_15"), SubResource("OScriptNodeCallBuiltinFunction_16"), SubResource("OScriptNodeVariableGet_17"), SubResource("OScriptNodeArrayGet_18"), SubResource("OScriptNodeCallBuiltinFunction_19"), SubResource("OScriptNodeVariableGet_20"), SubResource("OScriptNodeArrayGet_21"), SubResource("OScriptNodeCallBuiltinFunction_22"), SubResource("OScriptNodeVariableGet_23"), SubResource("OScriptNodeArrayGet_24"), SubResource("OScriptNodeCallBuiltinFunction_25"), SubResource("OScriptNodeVariableGet_26"), SubResource("OScriptNodeArrayGet_27"), SubResource("OScriptNodeCallBuiltinFunction_28")])
+graphs = Array[OScriptGraph]([SubResource("OScriptGraph_EventGraph")])

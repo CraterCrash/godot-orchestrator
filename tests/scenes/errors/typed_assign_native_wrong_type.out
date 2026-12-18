@@ -1,0 +1,5 @@
+OSCRIPT_TEST_FAILURE
+ERROR: Trying to assign value of type 'Node' to a variable of type 'Resource'.
+   at: _ready (res://scenes/errors/typed_assign_native_wrong_type.torch:4)
+   OScript backtrace (most recent call first):
+       [0] _ready (res://scenes/errors/typed_assign_native_wrong_type.torch:1)

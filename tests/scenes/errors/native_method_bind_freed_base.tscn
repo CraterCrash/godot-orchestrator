@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8nmbfreed02"]
+
+[ext_resource type="Script" uid="uid://c8nmbfreed01" path="res://scenes/errors/native_method_bind_freed_base.torch" id="1_mb"]
+
+[node name="Test" type="Node"]
+script = ExtResource("1_mb")

@@ -69,7 +69,6 @@ class OScriptLanguage : public ScriptLanguageExtension {
         Variant* stack{ nullptr };
         OScriptCompiledFunction* function{ nullptr };
         OScriptInstance* instance{ nullptr };
-        int* ip{ nullptr };
         int* node{ nullptr };
         CallLevel* prev{ nullptr };
     };
@@ -83,6 +82,9 @@ class OScriptLanguage : public ScriptLanguageExtension {
 
     bool track_call_stack = false;
     bool track_locals = false;
+    // Whether the engine debugger is active. This is decided at startup, and checking it is a call into the engine,
+    // so it's cached here instead of being checked on every function call.
+    bool _debugger_active = false;
 
     static CallLevel* _get_stack_level(uint32_t p_level);
 
@@ -191,6 +193,7 @@ public:
     } strings;
 
     _FORCE_INLINE_ bool should_track_call_stack() const { return track_call_stack; }
+    _FORCE_INLINE_ bool is_debugger_active() const { return _debugger_active; }
     _FORCE_INLINE_ bool should_track_locals() const { return track_locals; }
     _FORCE_INLINE_ int get_global_array_size() const { return global_array.size(); }
     _FORCE_INLINE_ Variant* get_global_array() { return _global_array; }
@@ -210,7 +213,7 @@ public:
     // Debugging
     bool debug_break(const String& p_error, bool p_allow_continue = true);
     bool debug_break_parse(const String& p_file, int p_node, const String& p_error);
-    void enter_function(CallLevel* p_level, OScriptInstance* p_instance, OScriptCompiledFunction* p_function, Variant* p_stack, int* p_ip, int* p_node);
+    void enter_function(CallLevel* p_level, OScriptInstance* p_instance, OScriptCompiledFunction* p_function, Variant* p_stack, int* p_node);
     void exit_function();
 
     // Profiling
@@ -219,7 +222,7 @@ public:
     Ref<OScript> get_script_by_fully_qualified_name(const String& p_name);
     String get_script_extension_filter() const;
 
-    static OScriptLanguage* get_singleton();
+    _FORCE_INLINE_ static OScriptLanguage* get_singleton() { return _singleton; }
     static void create();
     static void destroy();
 

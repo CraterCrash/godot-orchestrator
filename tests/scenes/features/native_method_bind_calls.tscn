@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8nmbcalls02"]
+
+[ext_resource type="Script" uid="uid://c8nmbcalls01" path="res://scenes/features/native_method_bind_calls.torch" id="1_mb"]
+
+[node name="NativeMethodBindCalls" type="Node"]
+script = ExtResource("1_mb")

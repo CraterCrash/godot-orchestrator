@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8pnsupcall02"]
+
+[ext_resource type="Script" uid="uid://c8pnsupcall01" path="res://scenes/features/call_parent_native_method.torch" id="1_pn01"]
+
+[node name="CallParentNativeMethod" type="Node"]
+script = ExtResource("1_pn01")

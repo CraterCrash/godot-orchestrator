@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8feamix02"]
+
+[ext_resource type="Script" uid="uid://c8feamix01" path="res://scenes/features/for_each_array_mixed.torch" id="1_fm"]
+
+[node name="ForEachArrayMixed" type="Node"]
+script = ExtResource("1_fm")

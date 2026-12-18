@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8scrbase02"]
+
+[ext_resource type="Script" uid="uid://c8scrbase01" path="res://scenes/features/script_type_base_class.torch" id="1_sb"]
+
+[node name="ScriptTypeBaseClass" type="Node"]
+script = ExtResource("1_sb")

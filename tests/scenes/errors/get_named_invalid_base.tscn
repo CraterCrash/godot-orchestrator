@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8gnbase02"]
+
+[ext_resource type="Script" uid="uid://c8gnbase01" path="res://scenes/errors/get_named_invalid_base.torch" id="1_gu"]
+
+[node name="GetNamedInvalidBase" type="Node"]
+script = ExtResource("1_gu")
