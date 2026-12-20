@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8getunt02"]
+
+[ext_resource type="Script" uid="uid://c8getunt01" path="res://scenes/features/get_untyped.torch" id="1_gu"]
+
+[node name="GetUntyped" type="Node"]
+script = ExtResource("1_gu")

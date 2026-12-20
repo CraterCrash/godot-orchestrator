@@ -1,0 +1,5 @@
+OSCRIPT_TEST_FAILURE
+ERROR: Cannot call method 'get_child_count' on a previously freed instance.
+   at: _ready (res://scenes/errors/native_method_bind_freed_base.torch:5)
+   OScript backtrace (most recent call first):
+       [0] _ready (res://scenes/errors/native_method_bind_freed_base.torch:1)

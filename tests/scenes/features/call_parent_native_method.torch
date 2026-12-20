@@ -1,0 +1,100 @@
+[orchestration type="OScript" format=4 uid="uid://c8pnsupcall01"]
+
+[obj type="OScriptFunction" id="OScriptFunction_pn01a"]
+guid = "6E1F2B7A-3C4D-4E5F-8A9B-0C1D2E3F4A5B"
+method = {
+"name": &"_ready",
+"flags": 8
+}
+id = 0
+
+[obj type="OScriptGraph" id="OScriptGraph_pn01b"]
+graph_name = &"EventGraph"
+flags = 8
+nodes = Array[int]([0, 1, 2])
+functions = Array[int]([0])
+
+[obj type="OScriptNodeEvent" id="OScriptNodeEvent_pn01c"]
+function_id = "6E1F2B7A-3C4D-4E5F-8A9B-0C1D2E3F4A5B"
+id = 0
+size = Vector2(29, 41)
+position = Vector2(0, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}])
+
+[obj type="OScriptNodeCallParentMemberFunction" id="OScriptNodeCallParentMemberFunction_pn01d"]
+function_name = &"has_method"
+target_class_name = "Object"
+target_type = 24
+flags = 1034
+method = {
+"name": &"has_method",
+"args": [{
+"name": &"method",
+"type": 21
+}],
+"return": {
+"type": 1
+},
+"flags": 5
+}
+chain = false
+id = 1
+size = Vector2(29, 41)
+position = Vector2(200, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"method",
+"type": 21,
+"flags": 2,
+"dv": &"get_child_count"
+}, {
+"pin_name": &"return_value",
+"type": 1,
+"dir": 1,
+"flags": 1026
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_pn01e"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 2
+size = Vector2(29, 41)
+position = Vector2(400, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078
+}])
+
+[resource]
+base_type = &"Node"
+functions = Array[OScriptFunction]([SubResource("OScriptFunction_pn01a")])
+connections = Array[int]([0, 0, 1, 0, 1, 0, 2, 0, 1, 1, 2, 1])
+nodes = Array[OScriptNode]([SubResource("OScriptNodeEvent_pn01c"), SubResource("OScriptNodeCallParentMemberFunction_pn01d"), SubResource("OScriptNodeCallBuiltinFunction_pn01e")])
+graphs = Array[OScriptGraph]([SubResource("OScriptGraph_pn01b")])

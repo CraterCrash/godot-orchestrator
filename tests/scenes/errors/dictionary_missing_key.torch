@@ -1,0 +1,124 @@
+[orchestration type="OScript" format=4 uid="uid://c8dictmk01"]
+
+[obj type="OScriptFunction" id="OScriptFunction_ready"]
+guid = "2C3D4E5F-6071-4829-9ABC-DEF012345678"
+method = {
+"name": &"_ready",
+"flags": 8
+}
+id = 0
+
+[obj type="OScriptGraph" id="OScriptGraph_EventGraph"]
+graph_name = &"EventGraph"
+flags = 8
+nodes = Array[int]([0, 1, 4, 2, 3])
+functions = Array[int]([0])
+
+[obj type="OScriptNodeEvent" id="OScriptNodeEvent_0"]
+function_id = "2C3D4E5F-6071-4829-9ABC-DEF012345678"
+id = 0
+size = Vector2(29, 41)
+position = Vector2(0, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_1"]
+variable_name = &"d"
+id = 1
+size = Vector2(29, 41)
+position = Vector2(100, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "d",
+"type": 27
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_4"]
+variable_name = &"key"
+id = 4
+size = Vector2(29, 41)
+position = Vector2(400, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "key",
+"type": 4
+}])
+
+[obj type="OScriptNodeArrayGet" id="OScriptNodeArrayGet_2"]
+id = 2
+size = Vector2(29, 41)
+position = Vector2(200, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"array",
+"type": 28,
+"flags": 2,
+"dv": []
+}, {
+"pin_name": &"index",
+"type": 2,
+"flags": 2,
+"dv": 0
+}, {
+"pin_name": &"element",
+"dir": 1,
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_3"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 3
+size = Vector2(29, 41)
+position = Vector2(300, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078
+}])
+
+[obj type="OScriptVariable" id="OScriptVariable_d"]
+name = "d"
+category = "Default"
+classification = "type:Dictionary"
+default_value = {
+"a": 1
+}
+
+[obj type="OScriptVariable" id="OScriptVariable_key"]
+name = "key"
+category = "Default"
+classification = "type:String"
+default_value = "b"
+
+[resource]
+base_type = &"Node"
+brief_description = "Reading a key that the Dictionary doesn't have."
+variables = Array[OScriptVariable]([SubResource("OScriptVariable_d"), SubResource("OScriptVariable_key")])
+functions = Array[OScriptFunction]([SubResource("OScriptFunction_ready")])
+connections = Array[int]([4, 0, 2, 1, 1, 0, 2, 0, 0, 0, 3, 0, 2, 0, 3, 1])
+nodes = Array[OScriptNode]([SubResource("OScriptNodeEvent_0"), SubResource("OScriptNodeVariableGet_1"), SubResource("OScriptNodeVariableGet_4"), SubResource("OScriptNodeArrayGet_2"), SubResource("OScriptNodeCallBuiltinFunction_3")])
+graphs = Array[OScriptGraph]([SubResource("OScriptGraph_EventGraph")])

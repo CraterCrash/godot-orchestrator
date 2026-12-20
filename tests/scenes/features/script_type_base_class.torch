@@ -1,0 +1,355 @@
+[orchestration type="OScript" format=4 uid="uid://c8scrbase01"]
+
+[obj type="OScriptFunction" id="OScriptFunction_ready"]
+guid = "8293A4B5-C6D7-4E8F-F012-3456789ABCDE"
+method = {
+"name": &"_ready",
+"flags": 8
+}
+id = 0
+
+[obj type="OScriptGraph" id="OScriptGraph_EventGraph"]
+graph_name = &"EventGraph"
+flags = 8
+nodes = Array[int]([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+functions = Array[int]([0])
+
+[obj type="OScriptNodeEvent" id="OScriptNodeEvent_0"]
+function_id = "8293A4B5-C6D7-4E8F-F012-3456789ABCDE"
+id = 0
+size = Vector2(29, 41)
+position = Vector2(0, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}])
+
+[obj type="OScriptNodeNew" id="OScriptNodeNew_1"]
+class_name = "TypedObjectChecksGdDerived"
+id = 1
+size = Vector2(29, 41)
+position = Vector2(200, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"instance",
+"type": 24,
+"dir": 1,
+"flags": 2,
+"target_class": "TypedObjectChecksGdDerived",
+"dv": null
+}])
+
+[obj type="OScriptNodeTypeCast" id="OScriptNodeTypeCast_2"]
+type = "TypedObjectChecksGd"
+id = 2
+size = Vector2(29, 41)
+position = Vector2(400, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"instance",
+"type": 24,
+"flags": 2,
+"target_class": "Object"
+}, {
+"pin_name": &"yes",
+"dir": 1,
+"flags": 516
+}, {
+"pin_name": &"no",
+"dir": 1,
+"flags": 516
+}, {
+"pin_name": &"output",
+"type": 24,
+"dir": 1,
+"flags": 2050,
+"label": "as TypedObjectChecksGd",
+"target_class": "TypedObjectChecksGd"
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_3"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 3
+size = Vector2(29, 41)
+position = Vector2(600, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078,
+"dv": "derived as base: yes"
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_4"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 4
+size = Vector2(29, 41)
+position = Vector2(800, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078,
+"dv": "derived as base: no"
+}])
+
+[obj type="OScriptNodeNew" id="OScriptNodeNew_5"]
+class_name = "TypedObjectChecksGd"
+id = 5
+size = Vector2(29, 41)
+position = Vector2(1000, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"instance",
+"type": 24,
+"dir": 1,
+"flags": 2,
+"target_class": "TypedObjectChecksGd",
+"dv": null
+}])
+
+[obj type="OScriptNodeTypeCast" id="OScriptNodeTypeCast_6"]
+type = "TypedObjectChecksGdDerived"
+id = 6
+size = Vector2(29, 41)
+position = Vector2(1200, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"instance",
+"type": 24,
+"flags": 2,
+"target_class": "Object"
+}, {
+"pin_name": &"yes",
+"dir": 1,
+"flags": 516
+}, {
+"pin_name": &"no",
+"dir": 1,
+"flags": 516
+}, {
+"pin_name": &"output",
+"type": 24,
+"dir": 1,
+"flags": 2050,
+"label": "as TypedObjectChecksGdDerived",
+"target_class": "TypedObjectChecksGdDerived"
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_7"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 7
+size = Vector2(29, 41)
+position = Vector2(1400, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078,
+"dv": "base as derived: yes"
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_8"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 8
+size = Vector2(29, 41)
+position = Vector2(1600, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078,
+"dv": "base as derived: no"
+}])
+
+[obj type="OScriptNodeVariableSet" id="OScriptNodeVariableSet_9"]
+variable_name = &"held"
+id = 9
+size = Vector2(29, 41)
+position = Vector2(1800, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"held",
+"flags": 2050,
+"usage": 131074
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"value",
+"dir": 1,
+"flags": 1026,
+"usage": 131074
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_10"]
+variable_name = &"held"
+id = 10
+size = Vector2(29, 41)
+position = Vector2(2000, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "held",
+"usage": 131078
+}])
+
+[obj type="OScriptNodeVariableSet" id="OScriptNodeVariableSet_11"]
+variable_name = &"typed_base"
+id = 11
+size = Vector2(29, 41)
+position = Vector2(2200, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"typed_base",
+"flags": 2050,
+"type": 24,
+"target_class": "TypedObjectChecksGd"
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"value",
+"dir": 1,
+"flags": 1026,
+"type": 24,
+"target_class": "TypedObjectChecksGd"
+}])
+
+[obj type="OScriptNodeCallBuiltinFunction" id="OScriptNodeCallBuiltinFunction_12"]
+function_name = &"prints"
+flags = 33
+method = {
+"name": &"prints",
+"flags": 17,
+"args": [{
+"name": &"arg1",
+"usage": 131078
+}]
+}
+variable_arg_count = 0
+id = 12
+size = Vector2(29, 41)
+position = Vector2(2400, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"arg1",
+"flags": 2,
+"usage": 131078,
+"dv": "derived assigned to base: ok"
+}])
+
+[obj type="OScriptVariable" id="OScriptVariable_held"]
+name = "held"
+category = "Default"
+classification = "type:Nil"
+default_value = null
+
+[obj type="OScriptVariable" id="OScriptVariable_typed_base"]
+name = "typed_base"
+category = "Default"
+classification = "class:TypedObjectChecksGd"
+default_value = null
+
+[resource]
+base_type = &"Node"
+brief_description = "Checking GDScript objects against their script's GDScript base class."
+variables = Array[OScriptVariable]([SubResource("OScriptVariable_held"), SubResource("OScriptVariable_typed_base")])
+functions = Array[OScriptFunction]([SubResource("OScriptFunction_ready")])
+connections = Array[int]([0, 0, 1, 0, 1, 0, 2, 0, 1, 1, 2, 1, 2, 0, 3, 0, 2, 1, 4, 0, 3, 0, 5, 0, 4, 0, 5, 0, 5, 0, 6, 0, 5, 1, 6, 1, 6, 0, 7, 0, 6, 1, 8, 0, 7, 0, 9, 0, 8, 0, 9, 0, 1, 1, 9, 1, 9, 0, 11, 0, 10, 0, 11, 1, 11, 0, 12, 0])
+nodes = Array[OScriptNode]([SubResource("OScriptNodeEvent_0"), SubResource("OScriptNodeNew_1"), SubResource("OScriptNodeTypeCast_2"), SubResource("OScriptNodeCallBuiltinFunction_3"), SubResource("OScriptNodeCallBuiltinFunction_4"), SubResource("OScriptNodeNew_5"), SubResource("OScriptNodeTypeCast_6"), SubResource("OScriptNodeCallBuiltinFunction_7"), SubResource("OScriptNodeCallBuiltinFunction_8"), SubResource("OScriptNodeVariableSet_9"), SubResource("OScriptNodeVariableGet_10"), SubResource("OScriptNodeVariableSet_11"), SubResource("OScriptNodeCallBuiltinFunction_12")])
+graphs = Array[OScriptGraph]([SubResource("OScriptGraph_EventGraph")])

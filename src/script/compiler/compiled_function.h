@@ -22,6 +22,8 @@
 #include <godot_cpp/core/method_bind.hpp>
 #include <godot_cpp/templates/hash_map.hpp>
 #include <godot_cpp/templates/list.hpp>
+#include <godot_cpp/templates/local_vector.hpp>
+#include <godot_cpp/templates/pair.hpp>
 #include <godot_cpp/templates/self_list.hpp>
 #include <godot_cpp/templates/vector.hpp>
 #include <godot_cpp/variant/variant.hpp>
@@ -30,9 +32,16 @@ using namespace godot;
 
 /// Forward declaration
 class OScript;
+class OScriptNativeClass;
 class OScriptCompiler;
 class OScriptInstance;
 class OScriptLanguage;
+
+namespace godot {
+    // From ExtensionDB
+    struct ClassMethodInfo;
+    struct FunctionInfo;
+}
 
 class OScriptDataType {
 public:
@@ -295,12 +304,23 @@ private:
 
     SelfList<OScriptCompiledFunction> function_list{ this };
     mutable Variant nil;
-    HashMap<int, Variant::Type> temporary_slots;
+    TightLocalVector<Pair<int, Variant::Type>> temporary_slots;
     List<StackDebug> stack_debug;
 
     Vector<int> code;
     Vector<int> default_arguments;
     Vector<Variant> constants;
+    // The godot-cpp wrapper of each object constant (null for other constants), resolved once when the function is
+    // generated. Typed opcodes check values against a native class or script that is almost always a constant, and
+    // looking a wrapper up at runtime locks an engine mutex.
+    Vector<Object*> constant_objects;
+    // The same constants cast to our own classes (null otherwise), for opcodes that need an OScriptNativeClass or an
+    // OScript operand, so they don't dynamic_cast the same constant each time they run.
+    Vector<OScriptNativeClass*> constant_native_classes;
+    Vector<OScript*> constant_scripts;
+    // The same constants as engine Scripts (null otherwise), for the script-typed opcodes. Object::cast_to asks the
+    // engine (is_class) each time, so it's done once here.
+    Vector<Script*> constant_script_types;
     Vector<StringName> global_names;
     Vector<GDExtensionPtrOperatorEvaluator> operator_funcs;
     Vector<GDExtensionPtrSetter> setters;
@@ -313,7 +333,8 @@ private:
     Vector<GDExtensionPtrConstructor> constructors;
     Vector<GDExtensionPtrUtilityFunction> utilities;
     Vector<OScriptUtilityFunctions::FunctionPtr> os_utilities;
-    Vector<MethodBind*> methods;
+    Vector<const ClassMethodInfo*> methods;
+    Vector<const FunctionInfo*> utility_infos;
     Vector<OScriptCompiledFunction*> lambdas;
 
     int code_size = 0;
@@ -332,6 +353,7 @@ private:
     int utilities_count = 0;
     int os_utilities_count = 0;
     int methods_count = 0;
+    int utility_infos_count = 0;
     int lambdas_count = 0;
 
     int* code_ptr = nullptr;
@@ -349,7 +371,8 @@ private:
     const GDExtensionPtrConstructor* constructors_ptr = nullptr;
     const GDExtensionPtrUtilityFunction* utilities_ptr = nullptr;
     const OScriptUtilityFunctions::FunctionPtr* os_utilities_ptr = nullptr;
-    MethodBind** methods_ptr = nullptr;
+    const ClassMethodInfo* const* methods_ptr = nullptr;
+    const FunctionInfo* const* utility_infos_ptr = nullptr;
     OScriptCompiledFunction** _lambdas_ptr = nullptr;
 
     #ifdef DEBUG_ENABLED
@@ -385,11 +408,18 @@ private:
     } profile;
     #endif
 
+    // Engine object helpers for the VM, which avoid looking up the object's godot-cpp wrapper.
+    static bool _object_is_class(GDExtensionObjectPtr p_object, const StringName& p_class);
+    static OScript* _get_object_oscript(GDExtensionObjectPtr p_object);
+    static bool _object_script_inherits(GDExtensionObjectPtr p_object, const Variant& p_value, const Script* p_type);
+    static GDExtensionTypePtr _get_ptrcall_return(Variant* r_ret, const ClassMethodInfo* p_method);
+
     String get_call_error(const String& p_where, const Variant** p_args, int p_arg_count, const Variant& p_result, const GDExtensionCallError& p_error) const;
     String get_callable_call_error(const String& p_where, const Callable& p_callable, const Variant** p_args, int p_arg_count, const Variant& p_result, const GDExtensionCallError& p_error) const;
 
 public:
     static constexpr int MAX_CALL_DEPTH = 2048; // Limit to avoid crash because of stack overflow
+    static constexpr int MAX_VALIDATED_CALL_ARGS = 16; // Validated method bind calls convert their arguments into a fixed array
 
     struct CallState {
         Signal completed;

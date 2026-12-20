@@ -1,0 +1,5 @@
+OSCRIPT_TEST_FAILURE
+ERROR: Error executing utility function "max()": Builtin call failed: 'max': Cannot convert argument 1 from String to float
+   at: _ready (res://scenes/errors/utility_function_vararg_invalid_argument.torch:2)
+   OScript backtrace (most recent call first):
+       [0] _ready (res://scenes/errors/utility_function_vararg_invalid_argument.torch:1)

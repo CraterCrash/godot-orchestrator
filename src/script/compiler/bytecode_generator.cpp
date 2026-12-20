@@ -17,9 +17,10 @@
 #include "script/compiler/bytecode_generator.h"
 
 #include "api/extension_db.h"
+#include "core/godot/variant/variant_internal.h"
 #include "common/method_utils.h"
+#include "common/variant_struct_schema.h"
 #include "core/godot/gdextension_compat.h"
-#include "core/godot/method_bind.h"
 #include "core/godot/variant/variant.h"
 #include "script/language.h"
 #include "script/script.h"
@@ -117,6 +118,38 @@ int OScriptBytecodeGenerator::get_operation_pos(GDExtensionPtrOperatorEvaluator 
     const int pos = operator_func_map.size();
     operator_func_map[p_operation] = pos;
     return pos;
+}
+
+bool OScriptBytecodeGenerator::is_validated_operand(const Address& p_operand) {
+    // Validated operator evaluators take pointers to the raw operand values, so only builtin values qualify.
+    // Object values are stored differently inside a Variant, and untyped values have no fixed type.
+    return HAS_BUILTIN_TYPE(p_operand) && p_operand.type.builtin_type != Variant::NIL && p_operand.type.builtin_type != Variant::OBJECT;
+}
+
+GDExtensionPtrOperatorEvaluator OScriptBytecodeGenerator::get_validated_operator(Variant::Operator p_operator, Variant::Type p_left_type, Variant::Type p_right_type, Variant::Type& r_result_type) {
+    const GDExtensionPtrOperatorEvaluator op_func = GDE::Variant::get_validated_operator_evaluator(p_operator, p_left_type, p_right_type);
+    if (!op_func) {
+        return nullptr;
+    }
+
+    // The VM gives the result slot this type before evaluating, so it must be a builtin value type.
+    r_result_type = GDE::Variant::get_operator_return_type(p_operator, p_left_type, p_right_type);
+    if (r_result_type == Variant::NIL || r_result_type == Variant::OBJECT) {
+        return nullptr;
+    }
+    return op_func;
+}
+
+void OScriptBytecodeGenerator::write_validated_operator(const Address& p_target, Variant::Operator p_operator, const Address& p_left, const Address& p_right, GDExtensionPtrOperatorEvaluator p_op_func, Variant::Type p_result_type) {
+    append_opcode(OScriptCompiledFunction::OPCODE_OPERATOR_VALIDATED);
+    append(p_left);
+    append(p_right);
+    append(p_target);
+    append_op_eval(p_op_func);
+    append(p_result_type);
+    #ifdef DEBUG_ENABLED
+    add_debug_name(operator_names, get_operation_pos(p_op_func), GDE::Variant::get_operator_name(p_operator));
+    #endif
 }
 
 int OScriptBytecodeGenerator::get_setter_pos(GDExtensionPtrSetter p_setter) {
@@ -219,13 +252,23 @@ int OScriptBytecodeGenerator::get_builtin_method_pos(GDExtensionPtrBuiltInMethod
     return pos;
 }
 
-int OScriptBytecodeGenerator::get_method_bind_pos(MethodBind* p_method) {
+int OScriptBytecodeGenerator::get_method_bind_pos(const ClassMethodInfo* p_method) {
     if (method_bind_map.has(p_method)) {
         return method_bind_map[p_method];
     }
 
     const int pos = method_bind_map.size();
     method_bind_map[p_method] = pos;
+    return pos;
+}
+
+int OScriptBytecodeGenerator::get_utility_info_pos(const FunctionInfo* p_info) {
+    if (utility_info_map.has(p_info)) {
+        return utility_info_map[p_info];
+    }
+
+    const int pos = utility_info_map.size();
+    utility_info_map[p_info] = pos;
     return pos;
 }
 
@@ -272,7 +315,7 @@ int OScriptBytecodeGenerator::address_of(const Address& p_address) {
             return p_address.address | (OScriptCompiledFunction::ADDR_TYPE_STACK << OScriptCompiledFunction::ADDR_BITS);
         }
         case Address::TEMPORARY: {
-            temporaries.write[p_address.address].bytecode_indices.push_back(opcodes.size());
+            temporaries.write[p_address.address].bytecode_indices.push_back(get_code_position());
             return -1;
         }
         case Address::NIL: {
@@ -280,6 +323,13 @@ int OScriptBytecodeGenerator::address_of(const Address& p_address) {
         }
     }
     return -1; // Unreachable.
+}
+
+int OScriptBytecodeGenerator::get_code_position() {
+    // The position may become a jump target, and a jump there must still land on a marker for the code that follows
+    // it, so the last marker can no longer be retargeted by write_newline().
+    last_script_node_pos = -1;
+    return opcodes.size();
 }
 
 void OScriptBytecodeGenerator::append_opcode(OScriptCompiledFunction::Opcode p_code) {
@@ -348,7 +398,7 @@ void OScriptBytecodeGenerator::append(GDExtensionPtrBuiltInMethod p_method) {
     opcodes.push_back(get_builtin_method_pos(p_method));
 }
 
-void OScriptBytecodeGenerator::append(MethodBind* p_method) {
+void OScriptBytecodeGenerator::append(const ClassMethodInfo* p_method) {
     opcodes.push_back(get_method_bind_pos(p_method));
 }
 
@@ -357,7 +407,7 @@ void OScriptBytecodeGenerator::append(OScriptCompiledFunction* p_lambda) {
 }
 
 void OScriptBytecodeGenerator::patch_jump(int p_address) {
-    opcodes.write[p_address] = opcodes.size();
+    opcodes.write[p_address] = get_code_position();
 }
 
 uint32_t OScriptBytecodeGenerator::add_parameter(const StringName& p_name, bool p_is_optional, const OScriptDataType& p_type) {
@@ -544,7 +594,7 @@ bool OScriptBytecodeGenerator::is_local_dirty(const Address& p_address) {
 void OScriptBytecodeGenerator::start_parameters() {
     if (function->default_arg_count > 0) {
         append(OScriptCompiledFunction::OPCODE_JUMP_TO_DEF_ARGUMENT);
-        function->default_arguments.push_back(opcodes.size());
+        function->default_arguments.push_back(get_code_position());
     }
 }
 
@@ -592,7 +642,7 @@ OScriptCompiledFunction* OScriptBytecodeGenerator::write_end() {
 			opcodes.write[temporaries[i].bytecode_indices[j]] = stack_index | (OScriptCompiledFunction::ADDR_TYPE_STACK << OScriptCompiledFunction::ADDR_BITS);
 		}
 		if (temporaries[i].type != Variant::NIL) {
-			function->temporary_slots[stack_index] = temporaries[i].type;
+			function->temporary_slots.push_back(Pair<int, Variant::Type>(stack_index, temporaries[i].type));
 		}
 	}
 
@@ -603,9 +653,27 @@ OScriptCompiledFunction* OScriptBytecodeGenerator::write_end() {
 		for (const KeyValue<Variant, int>& K : constant_map) {
 			function->constants.write[K.value] = K.key;
 		}
+
+		// The constants keep these objects alive for as long as the function exists.
+		function->constant_objects.resize(constant_map.size());
+		function->constant_native_classes.resize(constant_map.size());
+		function->constant_scripts.resize(constant_map.size());
+		function->constant_script_types.resize(constant_map.size());
+		for (int i = 0; i < function->constants.size(); i++) {
+			const Variant& constant = function->constants[i];
+			Object* object = constant.get_type() == Variant::OBJECT ? constant.operator Object*() : nullptr;
+			function->constant_objects.write[i] = object;
+			function->constant_native_classes.write[i] = dynamic_cast<OScriptNativeClass*>(object);
+			function->constant_scripts.write[i] = dynamic_cast<OScript*>(object);
+			function->constant_script_types.write[i] = Object::cast_to<Script>(object);
+		}
 	} else {
 		function->constants_ptr = nullptr;
 		function->constant_count = 0;
+		function->constant_objects.clear();
+		function->constant_native_classes.clear();
+		function->constant_scripts.clear();
+		function->constant_script_types.clear();
 	}
 
 	if (name_map.size()) {
@@ -775,12 +843,24 @@ OScriptCompiledFunction* OScriptBytecodeGenerator::write_end() {
 		function->methods.resize(method_bind_map.size());
 		function->methods_ptr = function->methods.ptrw();
 		function->methods_count = method_bind_map.size();
-		for (const KeyValue<MethodBind *, int>& E : method_bind_map) {
+		for (const KeyValue<const ClassMethodInfo*, int>& E : method_bind_map) {
 			function->methods.write[E.value] = E.key;
 		}
 	} else {
 		function->methods_ptr = nullptr;
 		function->methods_count = 0;
+	}
+
+	if (utility_info_map.size()) {
+		function->utility_infos.resize(utility_info_map.size());
+		function->utility_infos_ptr = function->utility_infos.ptrw();
+		function->utility_infos_count = utility_info_map.size();
+		for (const KeyValue<const FunctionInfo*, int>& E : utility_info_map) {
+			function->utility_infos.write[E.value] = E.key;
+		}
+	} else {
+		function->utility_infos_ptr = nullptr;
+		function->utility_infos_count = 0;
 	}
 
 	if (lambdas_map.size()) {
@@ -989,18 +1069,13 @@ void OScriptBytecodeGenerator::write_type_adjust(const Address& p_target, Varian
 }
 
 void OScriptBytecodeGenerator::write_unary_operator(const Address& p_target, Variant::Operator p_operator, const Address& p_operand) {
-    if (HAS_BUILTIN_TYPE(p_operand)) {
-        // todo: add back in
-        // GDExtensionPtrOperatorEvaluator op_func = VariantUtils::get_validated_operator_evaluator(p_operator, p_operand.type.builtin_type, Variant::NIL);
-        // append_opcode(OScriptCompiledFunction::OPCODE_OPERATOR_VALIDATED);
-        // append(p_operand);
-        // append(Address());
-        // append(p_target);
-        // append_op_eval(op_func);
-        // #ifdef DEBUG_ENABLED
-        // add_debug_name(operator_names, get_operation_pos(op_func), VariantUtils::get_operator_name(p_operator));
-        // #endif
-        // return;
+    if (is_validated_operand(p_operand)) {
+        Variant::Type result_type = Variant::NIL;
+        const GDExtensionPtrOperatorEvaluator op_func = get_validated_operator(p_operator, p_operand.type.builtin_type, Variant::NIL, result_type);
+        if (op_func) {
+            write_validated_operator(p_target, p_operator, p_operand, Address(), op_func, result_type);
+            return;
+        }
     }
 
     // todo:
@@ -1012,9 +1087,6 @@ void OScriptBytecodeGenerator::write_unary_operator(const Address& p_target, Var
         append(Address());
         append(p_target);
         append(p_operator);
-        #ifdef DEBUG_ENABLED
-        add_debug_name(operator_names, p_operator, GDE::Variant::get_operator_name(p_operator));
-        #endif
         return;
     }
 
@@ -1055,6 +1127,22 @@ void OScriptBytecodeGenerator::write_binary_operator(const Address& p_target, Va
 		}
 	}
 
+    if (valid && is_validated_operand(p_left) && is_validated_operand(p_right)) {
+        Variant::Type result_type = Variant::NIL;
+        const GDExtensionPtrOperatorEvaluator op_func = get_validated_operator(p_operator, p_left.type.builtin_type, p_right.type.builtin_type, result_type);
+        if (op_func) {
+            if (p_target.mode == Address::TEMPORARY) {
+                const Variant::Type temp_type = temporaries[p_target.address].type;
+                if (result_type != temp_type) {
+                    write_type_adjust(p_target, result_type);
+                }
+            }
+
+            write_validated_operator(p_target, p_operator, p_left, p_right, op_func, result_type);
+            return;
+        }
+    }
+
     // todo:
     //  This is intentionally used to short-circuit the logic below.
     //  See script_vm OPCODE_OPERATOR_EVALUATE opcode handler for details why.
@@ -1064,34 +1152,8 @@ void OScriptBytecodeGenerator::write_binary_operator(const Address& p_target, Va
         append(p_right);
         append(p_target);
         append(p_operator);
-        #ifdef DEBUG_ENABLED
-        add_debug_name(operator_names, p_operator, GDE::Variant::get_operator_name(p_operator));
-        #endif
         return;
     }
-
-	if (valid) {
-		if (p_target.mode == Address::TEMPORARY) {
-			Variant::Type result_type = GDE::Variant::get_operator_return_type(p_operator, p_left.type.builtin_type, p_right.type.builtin_type);
-			Variant::Type temp_type = temporaries[p_target.address].type;
-			if (result_type != temp_type) {
-				write_type_adjust(p_target, result_type);
-			}
-		}
-
-		// Gather specific operator.
-	 //    GDExtensionPtrOperatorEvaluator op_func = VariantUtils::get_validated_operator_evaluator(p_operator, p_left.type.builtin_type, p_right.type.builtin_type);
-		// append_opcode(OScriptCompiledFunction::OPCODE_OPERATOR_VALIDATED);
-		// append(p_left);
-		// append(p_right);
-		// append(p_target);
-		// append_op_eval(op_func);
-	 //    UtilityFunctions::print("Using OPCODE_OPERATOR_VALIDATED for Operation ", p_operator, " with lhs=", p_left.type.builtin_type, " and rhs=", p_right.type.builtin_type);
-  //       #ifdef DEBUG_ENABLED
-		// add_debug_name(operator_names, get_operation_pos(op_func), VariantUtils::get_operator_name(p_operator));
-  //       #endif
-		// return;
-	}
 
 	// No specific types, perform variant evaluation.
 	append_opcode(OScriptCompiledFunction::OPCODE_OPERATOR);
@@ -1166,14 +1228,14 @@ void OScriptBytecodeGenerator::write_type_test(const Address& p_target, const Ad
 void OScriptBytecodeGenerator::write_and_left_operand(const Address& p_left_operand) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF_NOT);
     append(p_left_operand);
-    logic_op_jump_pos1.push_back(opcodes.size());
+    logic_op_jump_pos1.push_back(get_code_position());
     append(0); // Jump target, will be patched.
 }
 
 void OScriptBytecodeGenerator::write_and_right_operand(const Address& p_right_operand) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF_NOT);
     append(p_right_operand);
-    logic_op_jump_pos2.push_back(opcodes.size());
+    logic_op_jump_pos2.push_back(get_code_position());
     append(0); // Jump target, will be patched.
 }
 
@@ -1184,7 +1246,7 @@ void OScriptBytecodeGenerator::write_end_and(const Address& p_target) {
 
     // Jump away from the fail condition.
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP);
-    append(opcodes.size() + 3);
+    append(get_code_position() + 3);
 
     // Here it means one of operands is false.
     patch_jump(logic_op_jump_pos1.back()->get());
@@ -1199,14 +1261,14 @@ void OScriptBytecodeGenerator::write_end_and(const Address& p_target) {
 void OScriptBytecodeGenerator::write_or_left_operand(const Address& p_left_operand) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF);
     append(p_left_operand);
-    logic_op_jump_pos1.push_back(opcodes.size());
+    logic_op_jump_pos1.push_back(get_code_position());
     append(0); // Jump target, will be patched.
 }
 
 void OScriptBytecodeGenerator::write_or_right_operand(const Address& p_right_operand) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF);
     append(p_right_operand);
-    logic_op_jump_pos2.push_back(opcodes.size());
+    logic_op_jump_pos2.push_back(get_code_position());
     append(0); // Jump target, will be patched.
 }
 
@@ -1217,7 +1279,7 @@ void OScriptBytecodeGenerator::write_end_or(const Address& p_target) {
 
     // Jump away from the success condition.
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP);
-    append(opcodes.size() + 3);
+    append(get_code_position() + 3);
 
     // Here it means one of operands is true.
     patch_jump(logic_op_jump_pos1.back()->get());
@@ -1236,7 +1298,7 @@ void OScriptBytecodeGenerator::write_start_ternary(const Address& p_target) {
 void OScriptBytecodeGenerator::write_ternary_condition(const Address& p_condition) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF_NOT);
     append(p_condition);
-    ternary_jump_fail_pos.push_back(opcodes.size());
+    ternary_jump_fail_pos.push_back(get_code_position());
     append(0); // Jump target, will be patched.
 }
 
@@ -1247,7 +1309,7 @@ void OScriptBytecodeGenerator::write_ternary_true_expr(const Address& p_expr) {
 
     // Jump away from the false path.
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP);
-    ternary_jump_skip_pos.push_back(opcodes.size());
+    ternary_jump_skip_pos.push_back(get_code_position());
     append(0);
 
     // Fail must jump here.
@@ -1359,19 +1421,39 @@ void OScriptBytecodeGenerator::write_set_named(const Address& p_target, const St
 }
 
 void OScriptBytecodeGenerator::write_get_named(const Address& p_target, const StringName& p_name, const Address& p_source) {
-    if (HAS_BUILTIN_TYPE(p_source)) {
-        // todo: add validated back in after determining why this fails in GDE
-        // GDExtensionPtrGetter getter = VariantUtils::get_member_validated_getter(p_source.type.builtin_type, p_name);
-        // if (getter) {
-        //     append_opcode(OScriptCompiledFunction::OPCODE_GET_NAMED_VALIDATED);
-        //     append(p_source);
-        //     append(p_target);
-        //     append(getter);
-        //     #ifdef DEBUG_ENABLED
-        //     add_debug_name(getter_names, get_getter_pos(getter), p_name);
-        //     #endif
-        //     return;
-        // }
+    // Deviation from GDScript: GDExtension's getters take pointers to the raw base and result values rather than
+    // Variants, so this also needs a temporary result that the VM can make the member's type. Anything else, such as
+    // a member the type doesn't have, keeps the access by name.
+    if (IS_BUILTIN_TYPE(p_source, p_source.type.builtin_type) && p_target.mode == Address::TEMPORARY) {
+        const Variant::Type type = p_source.type.builtin_type;
+        Variant::Type member_type = Variant::NIL;
+        for (const PropertyInfo& property : VariantStructSchema::get_properties(type)) {
+            if (property.name == p_name) {
+                member_type = property.type;
+                break;
+            }
+        }
+
+        GDExtensionPtrGetter getter = nullptr;
+        if (member_type != Variant::NIL) {
+            getter = GDE_INTERFACE(variant_get_ptr_getter)(static_cast<GDExtensionVariantType>(type), p_name._native_ptr());
+        }
+
+        if (getter) {
+            if (temporaries[p_target.address].type != member_type) {
+                write_type_adjust(p_target, member_type);
+            }
+
+            append_opcode(OScriptCompiledFunction::OPCODE_GET_NAMED_VALIDATED);
+            append(p_source);
+            append(p_target);
+            append(getter);
+            append(member_type);
+            #ifdef DEBUG_ENABLED
+            add_debug_name(getter_names, get_getter_pos(getter), p_name);
+            #endif
+            return;
+        }
     }
 
     append_opcode(OScriptCompiledFunction::OPCODE_GET_NAMED);
@@ -1533,7 +1615,7 @@ void OScriptBytecodeGenerator::write_assign_default_parameter(const Address& p_d
     } else {
         write_assign(p_dst, p_src);
     }
-    function->default_arguments.push_back(opcodes.size());
+    function->default_arguments.push_back(get_code_position());
 }
 
 void OScriptBytecodeGenerator::write_store_global(const Address& p_dest, int p_global_index) {
@@ -1689,6 +1771,10 @@ void OScriptBytecodeGenerator::write_call_utility(const Address& p_target, const
         append(ct.target);
         append(p_arguments.size());
         append(p_function);
+        // Deviation from GDScript: the function's ExtensionDB entry, resolved here rather than on each call, or -1 to
+        // look it up by name at run time.
+        const FunctionInfo* info = ExtensionDB::get_utility_function_info(p_function);
+        append(info ? get_utility_info_pos(info) : -1);
         ct.cleanup();
     }
 }
@@ -1716,9 +1802,18 @@ void OScriptBytecodeGenerator::write_call_builtin_type(const Address& p_target, 
 
     const MethodInfo method = GDE::Variant::get_builtin_method(p_type, p_method);
     const int64_t hash = GDE::Variant::get_builtin_method_hash(p_type, p_method);
+
+    // The validated call is a pointer call: GDExtension's builtin methods take pointers to the raw base, argument
+    // and return values. The VM can point into a Variant for builtin types, so this needs a typed base of the
+    // method's type and arguments of exactly the parameter types. Variant parameters, objects, and static methods
+    // (no base) keep the call by name.
+    const bool has_return = method.return_val.type != Variant::NIL || (method.return_val.usage & PROPERTY_USAGE_NIL_IS_VARIANT);
     if (method.flags & METHOD_FLAG_VARARG) {
         is_validated = false; // Vararg needs runtime checks, can't use validated call.
-    } else if (p_arguments.size() == method.arguments.size()) {
+    } else if (!p_is_static && IS_BUILTIN_TYPE(p_base, p_type) && p_arguments.size() == method.arguments.size()
+            && p_arguments.size() <= OScriptCompiledFunction::MAX_VALIDATED_CALL_ARGS
+            && method.return_val.type != Variant::OBJECT
+            && (!has_return || p_target.mode == Address::NIL || p_target.mode == Address::TEMPORARY)) {
         bool all_types_exact = true;
         for (int i = 0; i < p_arguments.size(); i++) {
             if (!IS_BUILTIN_TYPE(p_arguments[i], method.arguments[i].type)) {
@@ -1729,9 +1824,11 @@ void OScriptBytecodeGenerator::write_call_builtin_type(const Address& p_target, 
         is_validated = all_types_exact;
     }
 
-    // todo: fix
-    // Always force non-validated due to validation method call issues.
-    is_validated = false;
+    GDExtensionPtrBuiltInMethod ptr = nullptr;
+    if (is_validated) {
+        ptr = GDE_INTERFACE(variant_get_ptr_builtin_method)(static_cast<GDExtensionVariantType>(p_type), p_method._native_ptr(), hash);
+        is_validated = ptr != nullptr;
+    }
 
     if (!is_validated) {
         // Perform regular call.
@@ -1753,11 +1850,16 @@ void OScriptBytecodeGenerator::write_call_builtin_type(const Address& p_target, 
         return;
     }
 
-    Variant::Type result_type = method.return_val.type;
+    // What the VM points the return at: nothing (void), the Variant itself (Variant return), or the raw value of a
+    // result slot of that type.
+    const bool variant_return = has_return && method.return_val.type == Variant::NIL;
+    const Variant::Type result_type = method.return_val.type;
     CallTarget ct = get_call_target(p_target, result_type);
-    Variant::Type temp_type = temporaries[ct.target.address].type;
-    if (result_type != temp_type) {
-        write_type_adjust(ct.target, result_type);
+    if (has_return && !variant_return) {
+        Variant::Type temp_type = temporaries[ct.target.address].type;
+        if (result_type != temp_type) {
+            write_type_adjust(ct.target, result_type);
+        }
     }
 
     append_opcode_and_argcount(OScriptCompiledFunction::OPCODE_CALL_BUILTIN_TYPE_VALIDATED, 2 + p_arguments.size());
@@ -1767,10 +1869,8 @@ void OScriptBytecodeGenerator::write_call_builtin_type(const Address& p_target, 
     append(p_base);
     append(ct.target);
     append(p_arguments.size());
-
-    GDExtensionVariantType type = static_cast<GDExtensionVariantType>(p_type);
-    GDExtensionPtrBuiltInMethod ptr = GDE_INTERFACE(variant_get_ptr_builtin_method)(type, p_method._native_ptr(), hash);
     append(ptr);
+    append(!has_return ? Variant::NIL : (variant_return ? Variant::VARIANT_MAX : result_type));
     ct.cleanup();
 
     #ifdef DEBUG_ENABLED
@@ -1786,8 +1886,9 @@ void OScriptBytecodeGenerator::write_call_builtin_type_static(const Address& p_t
     return write_call_builtin_type(p_target, Address(), p_type, p_method, true, p_arguments);
 }
 
-void OScriptBytecodeGenerator::write_call_native_static(const Address& p_target, const StringName& p_class, const StringName& p_method, const Vector<Address>& p_arguments) {
-    MethodBind* method = ExtensionDB::get_method(p_class, p_method);
+void OScriptBytecodeGenerator::write_call_native_static(const Address& p_target, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) {
+    // The compiler falls back to a call by name when there's no method bind, a null entry would crash the VM.
+    ERR_FAIL_NULL_MSG(p_method, "Compiler bug: native static call without a method bind.");
 
     // Perform regular call.
     append_opcode_and_argcount(OScriptCompiledFunction::OPCODE_CALL_NATIVE_STATIC, p_arguments.size() + 1);
@@ -1797,30 +1898,34 @@ void OScriptBytecodeGenerator::write_call_native_static(const Address& p_target,
 
     CallTarget ct = get_call_target(p_target);
     append(ct.target);
-    append(method);
+    append(p_method);
     append(p_arguments.size());
     ct.cleanup();
 }
 
-void OScriptBytecodeGenerator::write_call_native_static_validated(const Address& p_target, MethodBind* p_method, const Vector<Address>& p_arguments) {
-    Variant::Type return_type = Variant::NIL;
-    bool has_return = p_method->has_return();
+void OScriptBytecodeGenerator::write_call_native_static_validated(const Address& p_target, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) {
+    ERR_FAIL_NULL_MSG(p_method, "Compiler bug: validated native static call without a method bind.");
 
-    if (has_return) {
-        PropertyInfo return_info = GDE::MethodBind::get_return_info(p_method);
-        return_type = return_info.type;
+    // ptrcall writes the raw return value into the target, so the target must be a temporary whose type can be
+    // adjusted to the return type below. Anything else uses the Variant call.
+    if (p_method->has_return && p_target.mode != Address::NIL && p_target.mode != Address::TEMPORARY) {
+        write_call_native_static(p_target, p_method, p_arguments);
+        return;
     }
+    const bool has_return = p_method->has_return;
+    const Variant::Type return_type = has_return ? p_method->method.return_val.type : Variant::NIL;
 
     CallTarget ct = get_call_target(p_target, return_type);
 
-    if (has_return) {
+    // A Variant return (NIL) is written as a whole Variant, only builtin returns need the target's type to match.
+    if (has_return && return_type != Variant::NIL) {
         Variant::Type temp_type = temporaries[ct.target.address].type;
         if (temp_type != return_type) {
             write_type_adjust(ct.target, return_type);
         }
     }
 
-    OScriptCompiledFunction::Opcode code = p_method->has_return()
+    OScriptCompiledFunction::Opcode code = has_return
         ? OScriptCompiledFunction::OPCODE_CALL_NATIVE_STATIC_VALIDATED_RETURN
         : OScriptCompiledFunction::OPCODE_CALL_NATIVE_STATIC_VALIDATED_NO_RETURN;
     append_opcode_and_argcount(code, 1 + p_arguments.size());
@@ -1834,7 +1939,8 @@ void OScriptBytecodeGenerator::write_call_native_static_validated(const Address&
     ct.cleanup();
 }
 
-void OScriptBytecodeGenerator::write_call_method_bind(const Address& p_target, const Address& p_base, MethodBind* p_method, const Vector<Address>& p_arguments) {
+void OScriptBytecodeGenerator::write_call_method_bind(const Address& p_target, const Address& p_base, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) {
+    ERR_FAIL_NULL_MSG(p_method, "Compiler bug: method bind call without a method bind.");
     append_opcode_and_argcount(p_target.mode == Address::NIL ? OScriptCompiledFunction::OPCODE_CALL_METHOD_BIND : OScriptCompiledFunction::OPCODE_CALL_METHOD_BIND_RET, 2 + p_arguments.size());
 
     for (int i = 0; i < p_arguments.size(); i++) {
@@ -1849,25 +1955,29 @@ void OScriptBytecodeGenerator::write_call_method_bind(const Address& p_target, c
     ct.cleanup();
 }
 
-void OScriptBytecodeGenerator::write_call_method_bind_validated(const Address& p_target, const Address& p_base, MethodBind* p_method, const Vector<Address>& p_arguments) {
-    Variant::Type return_type = Variant::NIL;
-    bool has_return = p_method->has_return();
+void OScriptBytecodeGenerator::write_call_method_bind_validated(const Address& p_target, const Address& p_base, const ClassMethodInfo* p_method, const Vector<Address>& p_arguments) {
+    ERR_FAIL_NULL_MSG(p_method, "Compiler bug: validated method bind call without a method bind.");
 
-    if (has_return) {
-        PropertyInfo return_info = GDE::MethodBind::get_return_info(p_method);
-        return_type = return_info.type;
+    // ptrcall writes the raw return value into the target, so the target must be a temporary whose type can be
+    // adjusted to the return type below. Anything else uses the Variant call.
+    if (p_method->has_return && p_target.mode != Address::NIL && p_target.mode != Address::TEMPORARY) {
+        write_call_method_bind(p_target, p_base, p_method, p_arguments);
+        return;
     }
+    const bool has_return = p_method->has_return;
+    const Variant::Type return_type = has_return ? p_method->method.return_val.type : Variant::NIL;
 
     CallTarget ct = get_call_target(p_target, return_type);
 
-    if (has_return) {
+    // A Variant return (NIL) is written as a whole Variant, only builtin returns need the target's type to match.
+    if (has_return && return_type != Variant::NIL) {
         Variant::Type temp_type = temporaries[ct.target.address].type;
         if (temp_type != return_type) {
             write_type_adjust(ct.target, return_type);
         }
     }
 
-    OScriptCompiledFunction::Opcode code = p_method->has_return()
+    OScriptCompiledFunction::Opcode code = has_return
         ? OScriptCompiledFunction::OPCODE_CALL_METHOD_BIND_VALIDATED_RETURN
         : OScriptCompiledFunction::OPCODE_CALL_METHOD_BIND_VALIDATED_NO_RETURN;
 
@@ -1965,45 +2075,62 @@ void OScriptBytecodeGenerator::write_construct(const Address& p_target, Variant:
         arg_types.push_back(p_arguments[i].type.builtin_type);
     }
 
-    if (all_have_type) {
-        // todo: add back in
-        // int valid_constructor = -1;
-        // const BuiltInType built_in_type = ExtensionDB::get_builtin_type(p_type);
-        // for (int i = 0; i < built_in_type.constructors.size(); i++) {
-        //     if (built_in_type.constructors[i].arguments.size() != p_arguments.size()) {
-        //         continue;
-        //     }
-        //     int types_correct = true;
-        //     for (int j = 0; j < arg_types.size(); j++) {
-        //         if (arg_types[j] != built_in_type.constructors[i].arguments[j].type) {
-        //             types_correct = false;
-        //             break;
-        //         }
-        //     }
-        //     if (types_correct) {
-        //         valid_constructor = i;
-        //         break;
-        //     }
-        // }
-        // if (valid_constructor >= 0) {
-        //     const GDExtensionVariantType type = static_cast<GDExtensionVariantType>(p_type);
-        //     GDExtensionPtrConstructor ctor = internal::gdextension_interface_variant_get_ptr_constructor(type, valid_constructor);
-        //     append_opcode_and_argcount(OScriptCompiledFunction::OPCODE_CONSTRUCT_VALIDATED, 1 + p_arguments.size());
-        //     for (int i = 0; i < p_arguments.size(); i++) {
-        //         append(p_arguments[i]);
-        //     }
-        //     CallTarget ct = get_call_target(p_target);
-        //     append(ct.target);
-        //     append(p_arguments.size());
-        //     append(ctor);
-        //     ct.cleanup();
-        //
-        //     #ifdef DEBUG_ENABLED
-        //     add_debug_name(constructors_names, get_constructor_pos(ctor), Variant::get_type_name(p_type));
-        //     #endif
-        //
-        //     return;
-        // }
+    // The validated constructor is a pointer call that constructs the raw value in place, over the target slot's
+    // current value. That's only safe for types the engine has nothing to destroy for (e.g. Vector2, Color), with a
+    // temporary target whose type can be adjusted first. Other types keep the regular constructor.
+    const bool can_validate = all_have_type
+        && !GDE::VariantInternal::needs_deinit(p_type)
+        && p_arguments.size() <= OScriptCompiledFunction::MAX_VALIDATED_CALL_ARGS
+        && (p_target.mode == Address::NIL || p_target.mode == Address::TEMPORARY);
+
+    if (can_validate) {
+        int valid_constructor = -1;
+        const BuiltInType built_in_type = ExtensionDB::get_builtin_type(p_type);
+        for (int i = 0; i < built_in_type.constructors.size(); i++) {
+            if (built_in_type.constructors[i].arguments.size() != p_arguments.size()) {
+                continue;
+            }
+            bool types_correct = true;
+            for (int j = 0; j < arg_types.size(); j++) {
+                if (arg_types[j] != built_in_type.constructors[i].arguments[j].type) {
+                    types_correct = false;
+                    break;
+                }
+            }
+            if (types_correct) {
+                valid_constructor = i;
+                break;
+            }
+        }
+
+        // ExtensionDB keeps the constructors in the API's order, which is the engine's constructor index.
+        GDExtensionPtrConstructor ctor = nullptr;
+        if (valid_constructor >= 0) {
+            ctor = GDE_INTERFACE(variant_get_ptr_constructor)(static_cast<GDExtensionVariantType>(p_type), valid_constructor);
+        }
+
+        if (ctor) {
+            CallTarget ct = get_call_target(p_target, p_type);
+            if (temporaries[ct.target.address].type != p_type) {
+                write_type_adjust(ct.target, p_type);
+            }
+
+            append_opcode_and_argcount(OScriptCompiledFunction::OPCODE_CONSTRUCT_VALIDATED, 1 + p_arguments.size());
+            for (int i = 0; i < p_arguments.size(); i++) {
+                append(p_arguments[i]);
+            }
+            append(ct.target);
+            append(p_arguments.size());
+            append(ctor);
+            append(p_type);
+            ct.cleanup();
+
+            #ifdef DEBUG_ENABLED
+            add_debug_name(constructors_names, get_constructor_pos(ctor), Variant::get_type_name(p_type));
+            #endif
+
+            return;
+        }
     }
 
     append_opcode_and_argcount(OScriptCompiledFunction::OPCODE_CONSTRUCT, 1 + p_arguments.size());
@@ -2085,13 +2212,13 @@ void OScriptBytecodeGenerator::write_await(const Address& p_target, const Addres
 void OScriptBytecodeGenerator::write_if(const Address& p_condition) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF_NOT);
     append(p_condition);
-    if_jmp_addrs.push_back(opcodes.size());
+    if_jmp_addrs.push_back(get_code_position());
     append(0); // Jump destination, will be patched.
 }
 
 void OScriptBytecodeGenerator::write_else() {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP); // Jump from true if block;
-    int else_jmp_addr = opcodes.size();
+    int else_jmp_addr = get_code_position();
     append(0); // Jump destination, will be patched.
 
     patch_jump(if_jmp_addrs.back()->get());
@@ -2107,7 +2234,7 @@ void OScriptBytecodeGenerator::write_endif() {
 void OScriptBytecodeGenerator::write_jump_if_shared(const Address& p_value) {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF_SHARED);
     append(p_value);
-    if_jmp_addrs.push_back(opcodes.size());
+    if_jmp_addrs.push_back(get_code_position());
     append(0); // Jump destination, will be patched.
 }
 
@@ -2316,13 +2443,13 @@ void OScriptBytecodeGenerator::write_for(const Address& p_variable, bool p_use_c
 		append(container);
 	}
 	append(p_use_conversion ? temp : p_variable);
-	for_jmp_addrs.push_back(opcodes.size());
+	for_jmp_addrs.push_back(get_code_position());
 	append(0); // End of loop address, will be patched.
 	append_opcode(OScriptCompiledFunction::OPCODE_JUMP);
-	append(opcodes.size() + (p_is_range ? 7 : 6)); // Skip over 'continue' code.
+	append(get_code_position() + (p_is_range ? 7 : 6)); // Skip over 'continue' code.
 
 	// Next iteration.
-	int continue_addr = opcodes.size();
+	int continue_addr = get_code_position();
 	continue_addrs.push_back(continue_addr);
 	append_opcode(iterate_opcode);
 	append(counter);
@@ -2333,7 +2460,7 @@ void OScriptBytecodeGenerator::write_for(const Address& p_variable, bool p_use_c
 		append(container);
 	}
 	append(p_use_conversion ? temp : p_variable);
-	for_jmp_addrs.push_back(opcodes.size());
+	for_jmp_addrs.push_back(get_code_position());
 	append(0); // Jump destination, will be patched.
 
 	if (p_use_conversion) {
@@ -2375,14 +2502,14 @@ void OScriptBytecodeGenerator::write_endfor(bool p_is_range) {
 
 void OScriptBytecodeGenerator::start_while_condition() {
     current_breaks_to_patch.push_back(List<int>());
-    continue_addrs.push_back(opcodes.size());
+    continue_addrs.push_back(get_code_position());
 }
 
 void OScriptBytecodeGenerator::write_while(const Address& p_condition) {
     // Condition check.
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP_IF_NOT);
     append(p_condition);
-    while_jmp_addrs.push_back(opcodes.size());
+    while_jmp_addrs.push_back(get_code_position());
     append(0); // End of loop address, will be patched.
 }
 
@@ -2405,7 +2532,7 @@ void OScriptBytecodeGenerator::write_endwhile() {
 
 void OScriptBytecodeGenerator::write_break() {
     append_opcode(OScriptCompiledFunction::OPCODE_JUMP);
-    current_breaks_to_patch.back()->get().push_back(opcodes.size());
+    current_breaks_to_patch.back()->get().push_back(get_code_position());
     append(0);
 }
 
@@ -2421,8 +2548,20 @@ void OScriptBytecodeGenerator::write_breakpoint() {
 void OScriptBytecodeGenerator::write_newline(int p_node) {
     if (OScriptLanguage::get_singleton()->should_track_call_stack() && p_node >= 0 && p_node != current_script_node_id) {
         // Add newline for debugger and stack tracking if enabled in the project settings.
-        append_opcode(OScriptCompiledFunction::OPCODE_SCRIPT_NODE);
-        append(p_node);
+        // Deviation from GDScript: when the previous marker is the last thing emitted, no instruction runs under it, so
+        // it's retargeted to this node instead of adding another. Errors keep their node, as each instruction keeps the
+        // marker before it. Not done once the position after the marker was taken as a possible jump target (see
+        // get_code_position()), since a jump there must land on this node's marker. E.g. a node evaluating pure inputs
+        // emitted "node 16, node 15, ..., node 16", stopping a breakpoint on node 16 before and after its inputs.
+        const bool marker_is_last = last_script_node_pos >= 0 && last_script_node_pos == opcodes.size() - 2
+            && opcodes[last_script_node_pos] == OScriptCompiledFunction::OPCODE_SCRIPT_NODE;
+        if (marker_is_last) {
+            opcodes.write[last_script_node_pos + 1] = p_node;
+        } else {
+            last_script_node_pos = opcodes.size();
+            append_opcode(OScriptCompiledFunction::OPCODE_SCRIPT_NODE);
+            append(p_node);
+        }
         current_script_node_id = p_node;
     }
 }

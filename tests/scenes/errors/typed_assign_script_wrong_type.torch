@@ -1,0 +1,121 @@
+[orchestration type="OScript" format=4 uid="uid://c8tawscr01"]
+
+[obj type="OScriptFunction" id="OScriptFunction_ready"]
+guid = "5B6C7D8E-9FA0-41B2-C3D4-E5F6A7B8C9DA"
+method = {
+"name": &"_ready",
+"flags": 8
+}
+id = 0
+
+[obj type="OScriptGraph" id="OScriptGraph_EventGraph"]
+graph_name = &"EventGraph"
+flags = 8
+nodes = Array[int]([0, 1, 2, 3, 4])
+functions = Array[int]([0])
+
+[obj type="OScriptNodeEvent" id="OScriptNodeEvent_0"]
+function_id = "5B6C7D8E-9FA0-41B2-C3D4-E5F6A7B8C9DA"
+id = 0
+size = Vector2(29, 41)
+position = Vector2(0, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}])
+
+[obj type="OScriptNodeSelf" id="OScriptNodeSelf_1"]
+id = 1
+size = Vector2(29, 41)
+position = Vector2(200, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"self",
+"type": 24,
+"dir": 1,
+"flags": 2,
+"target_class": "Node",
+"dv": null
+}])
+
+[obj type="OScriptNodeVariableSet" id="OScriptNodeVariableSet_2"]
+variable_name = &"held"
+id = 2
+size = Vector2(29, 41)
+position = Vector2(400, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"held",
+"flags": 2050,
+"usage": 131074
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"value",
+"dir": 1,
+"flags": 1026,
+"usage": 131074
+}])
+
+[obj type="OScriptNodeVariableGet" id="OScriptNodeVariableGet_3"]
+variable_name = &"held"
+id = 3
+size = Vector2(29, 41)
+position = Vector2(600, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"value",
+"dir": 1,
+"flags": 2050,
+"label": "held",
+"usage": 131074
+}])
+
+[obj type="OScriptNodeVariableSet" id="OScriptNodeVariableSet_4"]
+variable_name = &"dupe"
+id = 4
+size = Vector2(29, 41)
+position = Vector2(800, 0)
+pin_data = Array[Dictionary]([{
+"pin_name": &"ExecIn",
+"flags": 4
+}, {
+"pin_name": &"dupe",
+"flags": 2050,
+"type": 24,
+"target_class": "DuplicateTestResource"
+}, {
+"pin_name": &"ExecOut",
+"dir": 1,
+"flags": 4
+}, {
+"pin_name": &"value",
+"dir": 1,
+"flags": 1026,
+"type": 24,
+"target_class": "DuplicateTestResource"
+}])
+
+[obj type="OScriptVariable" id="OScriptVariable_held"]
+name = "held"
+category = "Default"
+classification = "type:Nil"
+default_value = null
+
+[obj type="OScriptVariable" id="OScriptVariable_dupe"]
+name = "dupe"
+category = "Default"
+classification = "class:DuplicateTestResource"
+default_value = null
+
+[resource]
+base_type = &"Node"
+brief_description = "Assigns an object of the wrong type to a DuplicateTestResource member."
+variables = Array[OScriptVariable]([SubResource("OScriptVariable_held"), SubResource("OScriptVariable_dupe")])
+functions = Array[OScriptFunction]([SubResource("OScriptFunction_ready")])
+connections = Array[int]([0, 0, 2, 0, 1, 0, 2, 1, 2, 0, 4, 0, 3, 0, 4, 1])
+nodes = Array[OScriptNode]([SubResource("OScriptNodeEvent_0"), SubResource("OScriptNodeSelf_1"), SubResource("OScriptNodeVariableSet_2"), SubResource("OScriptNodeVariableGet_3"), SubResource("OScriptNodeVariableSet_4")])
+graphs = Array[OScriptGraph]([SubResource("OScriptGraph_EventGraph")])

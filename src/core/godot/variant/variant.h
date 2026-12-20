@@ -39,6 +39,10 @@ std::vector<Variant> varray(VarArgs... p_args) {
     return values;
 }
 
+namespace godot {
+    struct FunctionInfo;
+}
+
 namespace GDE {
     struct Variant {
         using ConstVariantPtrs = const godot::Variant**;
@@ -113,6 +117,7 @@ namespace GDE {
         static bool has_utility_function(const StringName& p_function);
         static bool has_utility_function_return_value(const StringName& p_function);
         static bool call_utility_function(const StringName& p_function, godot::Variant& r_value, ConstVariantPtrs p_args, int p_arg_count, GDExtensionCallError& r_error, String& r_reason);
+        static bool call_utility_function(const godot::FunctionInfo* p_info, const StringName& p_function, godot::Variant& r_value, ConstVariantPtrs p_args, int p_arg_count, GDExtensionCallError& r_error, String& r_reason);
         static bool call_utility_function(const StringName& p_function, godot::Variant& r_value, ConstVariantPtrs p_args, int p_arg_count, GDExtensionCallError& r_error);
         static MethodInfo get_utility_function_method_info(const StringName& p_function);
         static int get_utility_function_argument_count(const StringName& p_function);
@@ -120,6 +125,11 @@ namespace GDE {
         static UtilityFunctionType get_utility_function_type(const StringName& p_function);
 
         static Object* get_validated_object_with_check(const godot::Variant& p_value, bool& r_previously_freed);
+
+        // These return the engine object rather than its godot-cpp wrapper. Looking up the wrapper locks an engine
+        // mutex, which is wasted when the object is only passed back through the interface (e.g. method binds).
+        static GDExtensionObjectPtr get_validated_object_ptr_with_check(const godot::Variant& p_value, bool& r_previously_freed);
+        static GDExtensionObjectPtr get_object_ptr(const godot::Variant& p_value);
 
         static String get_call_error_text(const StringName& p_method, ConstVariantPtrs p_args, int p_arg_count, const GDExtensionCallError& r_error);
         static String get_call_error_text(Object* p_base, const StringName& p_method, ConstVariantPtrs p_args, int p_arg_count, const GDExtensionCallError& r_error);

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c8dictmk02"]
+
+[ext_resource type="Script" uid="uid://c8dictmk01" path="res://scenes/errors/dictionary_missing_key.torch" id="1_gk"]
+
+[node name="DictionaryMissingKey" type="Node"]
+script = ExtResource("1_gk")

@@ -1,0 +1,5 @@
+OSCRIPT_TEST_FAILURE
+ERROR: Invalid type in utility function "absi()". Cannot convert argument 1 from String to int.
+   at: _ready (res://scenes/errors/utility_function_invalid_argument.torch:2)
+   OScript backtrace (most recent call first):
+       [0] _ready (res://scenes/errors/utility_function_invalid_argument.torch:1)

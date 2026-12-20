@@ -14,6 +14,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
+#include "api/extension_db.h"
 #include "common/method_utils.h"
 #include "common/string_utils.h"
 #include "core/godot/core_string_names.h"
@@ -24,6 +25,7 @@
 #include "script/compiler/compiled_function.h"
 #include "script/language.h"
 #include "script/script.h"
+#include "script/script_instance.h"
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/engine_debugger.hpp>
@@ -42,8 +44,8 @@ static bool _profile_count_as_native(const Object* p_base_obj, const StringName&
         return false;
     }
 
-    StringName cname = p_base_obj->get_class();
-    if ((p_method_name == CoreStringName(new_) && cname == StringName("OScript")) || p_method_name == StringName("call")) {
+    const StringName cname = p_base_obj->get_class();
+    if ((p_method_name == CoreStringName(new_) && cname == OScript::get_class_static()) || p_method_name == CoreStringName(call)) {
         return false;
     }
 
@@ -514,8 +516,8 @@ void (*type_init_function_table[])(Variant*) = {
 #define OP_GET_BASIS get_basis
 #define OP_GET_RID get_rid
 
-#define METHOD_CALL_ON_NULL_VALUE_ERROR(method_pointer) "Cannot call method '" + (method_pointer)->get_name() + "' on a null value."
-#define METHOD_CALL_ON_FREED_INSTANCE_ERROR(method_pointer) "Cannot call method '" + (method_pointer)->get_name() + "' on a previously freed instance."
+#define METHOD_CALL_ON_NULL_VALUE_ERROR(method_pointer) "Cannot call method '" + String((method_pointer)->method.name) + "' on a null value."
+#define METHOD_CALL_ON_FREED_INSTANCE_ERROR(method_pointer) "Cannot call method '" + String((method_pointer)->method.name) + "' on a previously freed instance."
 
 // On the Engine side, it's possible when calling Variant::callp, that this ends up calling the
 // GDScript::callp virtual override; however, because ScriptExtension has no such contract and
@@ -529,16 +531,100 @@ void (*type_init_function_table[])(Variant*) = {
 // and delegate directly.
 //
 #define BASE_CALLP_HELPER(p_base, p_method, p_args, p_arg_count, r_ret, r_error) \
-    if (p_base->get_type() == Variant::OBJECT) { \
-        Object* object = base->operator Object*(); \
-        if (*p_method != CoreStringName(new_) && object && object->get_class() == OScript::get_class_static()) { \
-            r_ret = static_cast<OScript*>(object)->callp(*p_method, p_args, p_arg_count, r_error); \
+    if (p_base == &stack[ADDR_STACK_SELF]) { \
+        /* Calls on self can't be calls on an OScript resource, so skip that check. */ \
+        p_base->callp(*p_method, p_args, p_arg_count, r_ret, r_error); \
+    } else if (p_base->get_type() == Variant::OBJECT) { \
+        /* dynamic_cast rather than get_class(), which calls into the engine and allocates a String. */ \
+        OScript* oscript = *p_method != CoreStringName(new_) ? dynamic_cast<OScript*>(p_base->operator Object*()) : nullptr; \
+        if (oscript) { \
+            r_ret = oscript->callp(*p_method, p_args, p_arg_count, r_error); \
         } else { \
             p_base->callp(*p_method, p_args, p_arg_count, r_ret, r_error); \
         } \
     } else { \
         p_base->callp(*p_method, p_args, p_arg_count, r_ret, r_error); \
     }
+
+bool OScriptCompiledFunction::_object_is_class(GDExtensionObjectPtr p_object, const StringName& p_class) {
+    // Object.is_class, called through its method bind so the object's wrapper isn't needed.
+    static GDExtensionMethodBindPtr is_class = nullptr;
+    if (unlikely(!is_class)) {
+        const ClassMethodInfo* method = ExtensionDB::get_method("Object", "is_class");
+        ERR_FAIL_NULL_V(method, false);
+        is_class = method->bind;
+    }
+
+    GDExtensionBool result = false;
+    const GDExtensionConstTypePtr args[1] = { &p_class };
+    GDE_INTERFACE(object_method_bind_ptrcall)(is_class, p_object, args, &result);
+    return result;
+}
+
+OScript* OScriptCompiledFunction::_get_object_oscript(GDExtensionObjectPtr p_object) {
+    // The engine returns the instance data registered with script_instance_create, an OScriptInstance or an
+    // OScriptPlaceHolderInstance, but only when the object's script instance belongs to this language.
+    void* instance = GDE_INTERFACE(object_get_script_instance)(p_object, OScriptLanguage::get_singleton()->_owner);
+    return instance ? static_cast<OScriptInstanceBase*>(instance)->_script.ptr() : nullptr;
+}
+
+GDExtensionTypePtr OScriptCompiledFunction::_get_ptrcall_return(Variant* r_ret, const ClassMethodInfo* p_method) {
+    // A Variant return is written to the Variant itself.
+    const Variant::Type type = p_method->method.return_val.type;
+    if (type == Variant::NIL) {
+        return r_ret;
+    }
+
+    // Otherwise ptrcall writes the raw value, so the slot must already hold that type. The compiler adjusts the
+    // result's type before the call, this only guards against writing into the wrong kind of value.
+    if (unlikely(GDE::VariantInternal::get_type(r_ret) != type)) {
+        GDE::Variant::construct(type, *r_ret, nullptr, 0);
+    }
+    return GDE::VariantInternal::get_opaque_pointer(r_ret);
+}
+
+bool OScriptCompiledFunction::_object_script_inherits(GDExtensionObjectPtr p_object, const Variant& p_value, const Script* p_type) {
+    // An orchestration's base script is always an orchestration, so its chain can be walked directly.
+    if (const OScript* oscript = _get_object_oscript(p_object)) {
+        for (const OScript* script = oscript; script; script = script->base.ptr()) {
+            if (script == p_type) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Any other script (e.g. GDScript), or none. Its script is read through Object.get_script's method bind and
+    // compared by engine pointer, as looking up the object's and the script's wrappers each lock an engine mutex.
+    // The wrappers are only needed to walk the base scripts when the object's own script isn't the type.
+    static GDExtensionMethodBindPtr get_script = nullptr;
+    if (unlikely(!get_script)) {
+        const ClassMethodInfo* method = ExtensionDB::get_method("Object", "get_script");
+        ERR_FAIL_NULL_V(method, false);
+        get_script = method->bind;
+    }
+    {
+        Variant own_script;
+        GDE_INTERFACE(object_method_bind_ptrcall)(get_script, p_object, nullptr, &own_script);
+        const GDExtensionObjectPtr own_script_ptr = GDE::Variant::get_object_ptr(own_script);
+        if (!own_script_ptr) {
+            return false;
+        }
+        if (own_script_ptr == p_type->_owner) {
+            return true;
+        }
+    }
+
+    Object* object = p_value.operator Object*();
+    Script* script = object ? Ref<Script>(object->get_script()).ptr() : nullptr;
+    while (script) {
+        if (script == p_type) {
+            return true;
+        }
+        script = script->get_base_script().ptr();
+    }
+    return false;
+}
 
 Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant** p_args, int p_arg_count, GDExtensionCallError& r_error, CallState* p_state) {
     OPCODES_TABLE;
@@ -586,6 +672,11 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
     int ip = 0;
     int node = initial_node;
 
+    // Deviation from GDScript: local copies so the dispatch path doesn't reload them through `this` after every
+    // store or call, which the compiler must assume could modify the members.
+    int* const code_ptr = this->code_ptr;
+    const int code_size = this->code_size;
+
     if (p_state) {
         // Use existing state that is supplied for await.
         stack = reinterpret_cast<Variant*>(p_state->stack.ptrw());
@@ -625,6 +716,12 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
         alloca_size = vsize * FIXED_ADDRESSES_MAX + vsize * instruction_arg_size + sizeof(Variant) * stack_size;
 
         uint8_t* aptr = static_cast<uint8_t*>(alloca(alloca_size));
+        // Zeroing the stack is load-bearing: an all-zero Variant is a NIL Variant, so every stack slot that isn't
+        // explicitly constructed below (arguments, the fixed self/class/nil slots, typed temporaries) is valid as a
+        // NIL Variant from here on, and is safe to destroy at the end of the function. GDScript doesn't zero the
+        // stack and constructs the remaining slots with memnew_placement(&stack[i], Variant) instead, which is
+        // inline there but a call into the engine for each slot here. GDE::VariantInternal::initialize() checks
+        // this at startup; if it doesn't hold, the slots are constructed after the argument loop below instead.
         memset(aptr, 0, alloca_size);
         stack = reinterpret_cast<Variant*>(aptr);
 
@@ -680,8 +777,12 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
             }
         }
 
-        for (int i = non_vararg_arg_count + FIXED_ADDRESSES_MAX; i < stack_size; i++) {
-            memnew_placement(&stack[i], Variant);
+        // The memset of the stack above already made the remaining slots NIL Variants, as long as the engine's
+        // Variant layout is the one GDE::VariantInternal::initialize() checked. Otherwise construct them, as GDScript does.
+        if (unlikely(!GDE::VariantInternal::is_layout_verified())) {
+            for (int i = non_vararg_arg_count + FIXED_ADDRESSES_MAX; i < stack_size; i++) {
+                memnew_placement(&stack[i], Variant);
+            }
         }
 
         if (is_vararg()) {
@@ -701,11 +802,11 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
             instruction_args = nullptr;
         }
 
-        for (const KeyValue<int, Variant::Type>& E : temporary_slots) {
+        for (const Pair<int, Variant::Type>& E : temporary_slots) {
             #ifdef USE_TYPE_INIT_FUNCTION_TABLE
-            type_init_function_table[E.value](&stack[E.key]);
+            type_init_function_table[E.second](&stack[E.first]);
             #endif
-            GDE::VariantInternal::initialize(&stack[E.key], E.value);
+            GDE::VariantInternal::initialize(&stack[E.first], E.second);
         }
     }
 
@@ -723,7 +824,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
     String error_text;
 
     OScriptLanguage::CallLevel call_level;
-    OScriptLanguage::get_singleton()->enter_function(&call_level, p_instance, this, stack, &ip, &node);
+    OScriptLanguage::get_singleton()->enter_function(&call_level, p_instance, this, stack, &node);
 
     #ifdef DEBUG_ENABLED
     #define OSCRIPT_ERR_BREAK(m_cond) {                                                                                 \
@@ -775,6 +876,52 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
         }
     #endif
 
+    // The godot-cpp wrapper of an object operand. Constants were resolved when the function was generated.
+    // Wrappers of our own classes (OScript, OScriptNativeClass) are the C++ instances themselves, so they can be
+    // dynamic_cast. Engine classes such as Script must use cast_to: a wrapper is only guaranteed to be an Object,
+    // e.g. when godot-cpp has no binding for the object's class, which is why godot-cpp uses is_class for 4.7+.
+    #define GET_OBJECT_OPERAND(m_obj, m_v, m_code_ofs)                                                                  \
+        Object* m_obj;                                                                                                  \
+        {                                                                                                               \
+            const int address = code_ptr[ip + 1 + (m_code_ofs)];                                                        \
+            m_obj = ((address & ADDR_TYPE_MASK) >> ADDR_BITS) == ADDR_TYPE_CONSTANT                                     \
+                ? constant_objects.ptr()[address & ADDR_MASK]                                                           \
+                : (m_v)->operator Object*();                                                                            \
+        }
+
+    // An operand cast to one of our own classes (null if it isn't one). Constants were cast when the function was
+    // generated; anything else is cast here, as with GET_OBJECT_OPERAND.
+    #define GET_OWN_CLASS_OPERAND(m_type, m_table, m_out, m_v, m_code_ofs)                                              \
+        m_type* m_out;                                                                                                  \
+        {                                                                                                               \
+            const int address = code_ptr[ip + 1 + (m_code_ofs)];                                                        \
+            m_out = ((address & ADDR_TYPE_MASK) >> ADDR_BITS) == ADDR_TYPE_CONSTANT                                     \
+                ? m_table.ptr()[address & ADDR_MASK]                                                                    \
+                : dynamic_cast<m_type*>((m_v)->operator Object*());                                                    \
+        }
+    #define GET_NATIVE_CLASS_OPERAND(m_out, m_v, m_code_ofs) GET_OWN_CLASS_OPERAND(OScriptNativeClass, constant_native_classes, m_out, m_v, m_code_ofs)
+    #define GET_OSCRIPT_OPERAND(m_out, m_v, m_code_ofs) GET_OWN_CLASS_OPERAND(OScript, constant_scripts, m_out, m_v, m_code_ofs)
+
+    // An operand as an engine Script (null if it isn't one). Constants were cast when the function was generated;
+    // anything else uses Object::cast_to, as engine classes can't be dynamic_cast (see GET_OBJECT_OPERAND).
+    #define GET_SCRIPT_OPERAND(m_out, m_v, m_code_ofs)                                                                  \
+        Script* m_out;                                                                                                  \
+        {                                                                                                               \
+            const int address = code_ptr[ip + 1 + (m_code_ofs)];                                                        \
+            m_out = ((address & ADDR_TYPE_MASK) >> ADDR_BITS) == ADDR_TYPE_CONSTANT                                     \
+                ? constant_script_types.ptr()[address & ADDR_MASK]                                                      \
+                : Object::cast_to<Script>((m_v)->operator Object*());                                                  \
+        }
+
+    // GDExtension's ptrcall takes pointers to the raw values rather than Variants. The compiler only emits validated
+    // method bind calls for builtin arguments of the exact parameter type, so each argument can point into its Variant.
+    #define LOAD_PTRCALL_ARGS(m_ptr_args, m_argptrs, m_argc)                                                            \
+        GDExtensionConstTypePtr m_ptr_args[MAX_VALIDATED_CALL_ARGS];                                                    \
+        OSCRIPT_ERR_BREAK((m_argc) > MAX_VALIDATED_CALL_ARGS);                                                          \
+        for (int i = 0; i < (m_argc); i++) {                                                                            \
+            m_ptr_args[i] = GDE::VariantInternal::get_opaque_pointer(m_argptrs[i]);                                     \
+        }
+
     #define LOAD_INSTRUCTION_ARGS                   \
         int instr_arg_count = code_ptr[ip + 1];     \
         for (int i = 0; i < instr_arg_count; i++) { \
@@ -800,7 +947,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
     #endif
 
     bool awaited = false;
-    Variant* variant_addresses[ADDR_TYPE_MAX] = { stack, constants_ptr, p_instance ? p_instance->_members.ptrw() : nullptr };
+    Variant* variant_addresses[ADDR_TYPE_MAX] = { stack, constants_ptr, p_instance ? p_instance->_members.ptr() : nullptr };
 
     #ifdef DEBUG_ENABLED
     OPCODE_WHILE(ip < code_size) {
@@ -940,19 +1087,33 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
             DISPATCH_OPCODE;
 
             OPCODE(OPCODE_OPERATOR_VALIDATED) {
-                CHECK_SPACE(5);
+                CHECK_SPACE(6);
 
                 int operator_index = code_ptr[ip + 4];
                 OSCRIPT_ERR_BREAK(operator_index < 0 || operator_index >= operator_funcs_count);
                 const GDExtensionPtrOperatorEvaluator op_func = operator_funcs_ptr[operator_index];
+                const Variant::Type ret_type = static_cast<Variant::Type>(code_ptr[ip + 5]);
 
                 GET_VARIANT_PTR(a, 0);
                 GET_VARIANT_PTR(b, 1);
                 GET_VARIANT_PTR(dst, 2);
 
-                op_func(a, b, dst);
+                // Unlike the engine's validated evaluators, the ones GDExtension exposes take pointers to the raw
+                // values rather than Variants, and they don't set the result's type. The compiler only emits this
+                // opcode when both operands have a known builtin type, so their raw values can be passed directly.
+                const void* left = GDE::VariantInternal::get_opaque_pointer(a);
+                const void* right = GDE::VariantInternal::get_opaque_pointer(b);
+                if (likely(GDE::VariantInternal::get_type(dst) == ret_type)) {
+                    op_func(left, right, GDE::VariantInternal::get_opaque_pointer(dst));
+                } else {
+                    // The result may also be one of the operands, so evaluate into a separate value first.
+                    Variant ret;
+                    GDE::Variant::construct(ret_type, ret, nullptr, 0);
+                    op_func(left, right, GDE::VariantInternal::get_opaque_pointer(&ret));
+                    *dst = ret;
+                }
 
-                ip += 5;
+                ip += 6;
             }
             DISPATCH_OPCODE;
 
@@ -980,7 +1141,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 Variant::Type builtin_type = GDE::Variant::as_type(code_ptr[ip + 4]);
                 int native_type_idx = code_ptr[ip + 5];
                 OSCRIPT_ERR_BREAK(native_type_idx < 0 || native_type_idx >= global_names_count);
-                const StringName native_type = global_names_ptr[native_type_idx];
+                const StringName &native_type = global_names_ptr[native_type_idx];
 
                 bool result = false;
                 if (value->get_type() == Variant::ARRAY) {
@@ -1005,13 +1166,13 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 Variant::Type key_builtin_type = GDE::Variant::as_type(code_ptr[ip + 5]);
                 int key_native_type_idx = code_ptr[ip + 6];
                 OSCRIPT_ERR_BREAK(key_native_type_idx < 0 || key_native_type_idx >= global_names_count);
-                const StringName key_native_type = global_names_ptr[key_native_type_idx];
+                const StringName &key_native_type = global_names_ptr[key_native_type_idx];
 
                 GET_VARIANT_PTR(value_script_type, 3);
                 Variant::Type value_builtin_type = GDE::Variant::as_type(code_ptr[ip + 7]);
                 int value_native_type_idx = code_ptr[ip + 8];
                 OSCRIPT_ERR_BREAK(value_native_type_idx < 0 || value_native_type_idx >= global_names_count);
-                const StringName value_native_type = global_names_ptr[value_native_type_idx];
+                const StringName &value_native_type = global_names_ptr[value_native_type_idx];
 
                 bool result = false;
                 if (value->get_type() == Variant::DICTIONARY) {
@@ -1037,16 +1198,16 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 const int native_type_idx = code_ptr[ip + 3];
                 OSCRIPT_ERR_BREAK(native_type_idx < 0 || native_type_idx >= global_names_count);
-                const StringName native_type = global_names_ptr[native_type_idx];
+                const StringName &native_type = global_names_ptr[native_type_idx];
 
                 bool was_freed = false;
-                Object* object = GDE::Variant::get_validated_object_with_check(*value, was_freed);
+                GDExtensionObjectPtr object = GDE::Variant::get_validated_object_ptr_with_check(*value, was_freed);
                 if (was_freed) {
                     error_text = "Left operand of 'is' is a previously freed instance.";
                     OPCODE_BREAK;
                 }
 
-                *dst = object && ClassDB::is_parent_class(object->get_class(), native_type);
+                *dst = object && _object_is_class(object, native_type);
                 ip += 4;
             }
             DISPATCH_OPCODE;
@@ -1058,29 +1219,17 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(value, 1);
 
                 GET_VARIANT_PTR(type, 2);
-                Script* script_type = Object::cast_to<Script>(type->operator Object *());
+                GET_SCRIPT_OPERAND(script_type, type, 2);
                 OSCRIPT_ERR_BREAK(!script_type);
 
                 bool was_freed = false;
-                Object* object = GDE::Variant::get_validated_object_with_check(*value, was_freed);
+                GDExtensionObjectPtr object = GDE::Variant::get_validated_object_ptr_with_check(*value, was_freed);
                 if (was_freed) {
                     error_text = "Left operand of 'is' is a previously freed instance.";
                     OPCODE_BREAK;
                 }
 
-                bool result = false;
-                if (object) {
-                    Script* script_ptr = Ref<Script>(object->get_script()).ptr();
-                    while (script_ptr) {
-                        if (script_ptr == script_type) {
-                            result = true;
-                            break;
-                        }
-                        script_ptr = script_ptr->get_base_script().ptr();
-                    }
-                }
-
-                *dst = result;
+                *dst = object && _object_script_inherits(object, *value, script_type);
                 ip += 4;
             }
             DISPATCH_OPCODE;
@@ -1172,7 +1321,17 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(dst, 2);
 
                 bool valid;
-                *dst = src->get(*index, &valid);
+                if (likely(dst != src && dst != index)) {
+                    // Deviation from GDScript: godot-cpp's Variant::get returns a temporary that's then copied into dst
+                    // and destroyed. The engine writes the value straight into dst instead (it always writes one, NIL
+                    // when the access is invalid), unless dst is also an operand and must outlive the read.
+                    GDE::VariantInternal::destroy(dst);
+                    GDExtensionBool engine_valid = false;
+                    GDE_INTERFACE(variant_get)(src, index, dst, &engine_valid);
+                    valid = engine_valid;
+                } else {
+                    *dst = src->get(*index, &valid);
+                }
 
                 #ifdef DEBUG_ENABLED
                 if (!valid) {
@@ -1293,7 +1452,15 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 const StringName *index = &global_names_ptr[indexname];
 
                 bool valid;
-                *dst = src->get_named(*index, valid);
+                if (likely(dst != src)) {
+                    // Deviation from GDScript: written straight into dst, like OPCODE_GET_KEYED.
+                    GDE::VariantInternal::destroy(dst);
+                    GDExtensionBool engine_valid = false;
+                    GDE_INTERFACE(variant_get_named)(src, index->_native_ptr(), dst, &engine_valid);
+                    valid = engine_valid;
+                } else {
+                    *dst = src->get_named(*index, valid);
+                }
                 #ifdef DEBUG_ENABLED
                 if (!valid) {
                     error_text = "Invalid access to property or key '" + String(*index) + "' on a base object of type '" + _get_var_type(src) + "'.";
@@ -1306,7 +1473,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
             DISPATCH_OPCODE;
 
             OPCODE(OPCODE_GET_NAMED_VALIDATED) {
-                CHECK_SPACE(3);
+                CHECK_SPACE(5);
 
                 GET_VARIANT_PTR(src, 0);
                 GET_VARIANT_PTR(dst, 1);
@@ -1314,10 +1481,20 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 const int index_getter = code_ptr[ip + 3];
                 OSCRIPT_ERR_BREAK(index_getter < 0 || index_getter >= getters_count);
 
-                const GDExtensionPtrGetter getter = getters_ptr[index_getter];
-                getter(src, dst);
+                // GDExtension's getters take pointers to the raw values. The compiler only emits this for a base of
+                // the member's owner type, with a result slot the member's type is written into.
+                const void* base_ptr = GDE::VariantInternal::get_opaque_pointer(src);
+                OSCRIPT_ERR_BREAK(!base_ptr);
 
-                ip += 4;
+                const Variant::Type member_type = static_cast<Variant::Type>(code_ptr[ip + 4]);
+                if (unlikely(GDE::VariantInternal::get_type(dst) != member_type)) {
+                    GDE::Variant::construct(member_type, *dst, nullptr, 0);
+                }
+
+                const GDExtensionPtrGetter getter = getters_ptr[index_getter];
+                getter(base_ptr, GDE::VariantInternal::get_opaque_pointer(dst));
+
+                ip += 5;
             }
             DISPATCH_OPCODE;
 
@@ -1362,7 +1539,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(value, 0);
 
                 GET_VARIANT_PTR(_class, 1);
-                OScript *oscript = Object::cast_to<OScript>(_class->operator Object *());
+                GET_OSCRIPT_OPERAND(oscript, _class, 1);
                 OSCRIPT_ERR_BREAK(!oscript);
 
                 const int index = code_ptr[ip + 3];
@@ -1390,7 +1567,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(target, 0);
 
                 GET_VARIANT_PTR(_class, 1);
-                OScript *oscript = Object::cast_to<OScript>(_class->operator Object *());
+                GET_OSCRIPT_OPERAND(oscript, _class, 1);
                 OSCRIPT_ERR_BREAK(!oscript);
 
                 const int index = code_ptr[ip + 3];
@@ -1417,7 +1594,8 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(dst, 0);
                 GET_VARIANT_PTR(src, 1);
 
-                *dst = *src;
+                // Deviation from GDScript: values with nothing to destroy are copied without calling into the engine.
+                GDE::VariantInternal::assign(dst, src);
 
                 ip += 3;
             }
@@ -1427,7 +1605,8 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 CHECK_SPACE(2);
                 GET_VARIANT_PTR(dst, 0);
 
-                *dst = Variant();
+                // Deviation from GDScript: cleared in place instead of assigning a constructed NIL (see clear()).
+                GDE::VariantInternal::clear(dst);
 
                 ip += 2;
             }
@@ -1492,7 +1671,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 const int native_type_idx = code_ptr[ip + 5];
                 OSCRIPT_ERR_BREAK(native_type_idx < 0 || native_type_idx >= global_names_count);
-                const StringName native_type = global_names_ptr[native_type_idx];
+                const StringName &native_type = global_names_ptr[native_type_idx];
 
                 if (src->get_type() != Variant::ARRAY) {
                     #ifdef DEBUG_ENABLED
@@ -1530,14 +1709,14 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 const int key_native_type_idx = code_ptr[ip + 6];
 				OSCRIPT_ERR_BREAK(key_native_type_idx < 0 || key_native_type_idx >= global_names_count);
-				const StringName key_native_type = global_names_ptr[key_native_type_idx];
+				const StringName &key_native_type = global_names_ptr[key_native_type_idx];
 
 				GET_VARIANT_PTR(value_script_type, 3);
 				Variant::Type value_builtin_type = GDE::Variant::as_type(code_ptr[ip + 7]);
 
                 const int value_native_type_idx = code_ptr[ip + 8];
 				OSCRIPT_ERR_BREAK(value_native_type_idx < 0 || value_native_type_idx >= global_names_count);
-				const StringName value_native_type = global_names_ptr[value_native_type_idx];
+				const StringName &value_native_type = global_names_ptr[value_native_type_idx];
 
 				if (src->get_type() != Variant::DICTIONARY) {
                     #ifdef DEBUG_ENABLED
@@ -1577,7 +1756,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 #ifdef DEBUG_ENABLED
                 GET_VARIANT_PTR(type, 2);
-                OScriptNativeClass *nc = Object::cast_to<OScriptNativeClass>(type->operator Object *());
+                GET_NATIVE_CLASS_OPERAND(nc, type, 2);
                 OSCRIPT_ERR_BREAK(!nc);
                 if (src->get_type() != Variant::OBJECT && src->get_type() != Variant::NIL) {
                     error_text = "Trying to assign value of type '" + Variant::get_type_name(src->get_type()) +
@@ -1587,14 +1766,14 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 if (src->get_type() == Variant::OBJECT) {
                     bool was_freed = false;
-                    Object *src_obj = GDE::Variant::get_validated_object_with_check(*src, was_freed);
+                    GDExtensionObjectPtr src_obj = GDE::Variant::get_validated_object_ptr_with_check(*src, was_freed);
                     if (!src_obj && was_freed) {
                         error_text = "Trying to assign invalid previously freed instance.";
                         OPCODE_BREAK;
                     }
 
-                    if (src_obj && !ClassDB::is_parent_class(src_obj->get_class(), nc->get_name())) {
-                        error_text = "Trying to assign value of type '" + src_obj->get_class() +
+                    if (src_obj && !_object_is_class(src_obj, nc->get_name())) {
+                        error_text = "Trying to assign value of type '" + src->operator Object*()->get_class() +
                                 "' to a variable of type '" + nc->get_name() + "'.";
                         OPCODE_BREAK;
                     }
@@ -1614,7 +1793,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 #ifdef DEBUG_ENABLED
                 GET_VARIANT_PTR(type, 2);
-                Script *base_type = Object::cast_to<Script>(type->operator Object *());
+                GET_SCRIPT_OPERAND(base_type, type, 2);
                 OSCRIPT_ERR_BREAK(!base_type);
 
                 if (src->get_type() != Variant::OBJECT && src->get_type() != Variant::NIL) {
@@ -1624,36 +1803,24 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 if (src->get_type() == Variant::OBJECT) {
                     bool was_freed = false;
-                    Object *val_obj = GDE::Variant::get_validated_object_with_check(*src, was_freed);
-                    if (!val_obj && was_freed) {
+                    GDExtensionObjectPtr val_ptr = GDE::Variant::get_validated_object_ptr_with_check(*src, was_freed);
+                    if (!val_ptr && was_freed) {
                         error_text = "Trying to assign invalid previously freed instance.";
                         OPCODE_BREAK;
                     }
 
-                    if (val_obj) { // src is not null
+                    if (val_ptr && !_object_script_inherits(val_ptr, *src, base_type)) {
+                        // Only the error needs the object's wrapper.
+                        Object* val_obj = src->operator Object*();
                         Script* script_ptr = Ref<Script>(val_obj->get_script()).ptr();
                         if (!script_ptr) {
                             error_text = "Trying to assign value of type '" + val_obj->get_class() +
                                     "' to a variable of type '" + base_type->get_path().get_file() + "'.";
-                            OPCODE_BREAK;
-                        }
-
-                        bool valid = false;
-
-                        Script* base_script_ptr = script_ptr;
-                        while (base_script_ptr) {
-                            if (base_script_ptr == base_type) {
-                                valid = true;
-                                break;
-                            }
-                            base_script_ptr = base_script_ptr->get_base_script().ptr();
-                        }
-
-                        if (!valid) {
+                        } else {
                             error_text = "Trying to assign value of type '" + script_ptr->get_path().get_file() +
                                     "' to a variable of type '" + base_type->get_path().get_file() + "'.";
-                            OPCODE_BREAK;
                         }
+                        OPCODE_BREAK;
                     }
                 }
                 #endif // DEBUG_ENABLED
@@ -1673,7 +1840,9 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 OSCRIPT_ERR_BREAK(to_type < 0 || to_type >= Variant::VARIANT_MAX);
 
                 #ifdef DEBUG_ENABLED
-                if (src->operator Object *() && !src->get_validated_object()) {
+                bool was_freed = false;
+                GDE::Variant::get_validated_object_ptr_with_check(*src, was_freed);
+                if (was_freed) {
                     error_text = "Trying to cast a freed object.";
                     OPCODE_BREAK;
                 }
@@ -1699,11 +1868,13 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(dst, 1);
                 GET_VARIANT_PTR(to_type, 2);
 
-                OScriptNativeClass *nc = Object::cast_to<OScriptNativeClass>(to_type->operator Object *());
+                GET_NATIVE_CLASS_OPERAND(nc, to_type, 2);
                 OSCRIPT_ERR_BREAK(!nc);
 
                 #ifdef DEBUG_ENABLED
-                if (src->operator Object *() && !src->get_validated_object()) {
+                bool was_freed = false;
+                GDExtensionObjectPtr src_obj = GDE::Variant::get_validated_object_ptr_with_check(*src, was_freed);
+                if (was_freed) {
                     error_text = "Trying to cast a freed object.";
                     OPCODE_BREAK;
                 }
@@ -1711,10 +1882,11 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     error_text = "Invalid cast: can't convert a non-object value to an object type.";
                     OPCODE_BREAK;
                 }
+                #else
+                GDExtensionObjectPtr src_obj = GDE::Variant::get_object_ptr(*src);
                 #endif
 
-                Object *src_obj = src->operator Object *();
-                if (src_obj && !ClassDB::is_parent_class(src_obj->get_class(), nc->get_name())) {
+                if (src_obj && !_object_is_class(src_obj, nc->get_name())) {
                     *dst = Variant(); // invalid cast, assign NULL
                 } else {
                     *dst = *src;
@@ -1730,11 +1902,13 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(dst, 1);
                 GET_VARIANT_PTR(to_type, 2);
 
-                Script *base_type = Object::cast_to<Script>(to_type->operator Object *());
+                GET_SCRIPT_OPERAND(base_type, to_type, 2);
                 OSCRIPT_ERR_BREAK(!base_type);
 
                 #ifdef DEBUG_ENABLED
-                if (src->operator Object *() && !src->get_validated_object()) {
+                bool was_freed = false;
+                GDExtensionObjectPtr src_obj = GDE::Variant::get_validated_object_ptr_with_check(*src, was_freed);
+                if (was_freed) {
                     error_text = "Trying to cast a freed object.";
                     OPCODE_BREAK;
                 }
@@ -1742,22 +1916,11 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     error_text = "Trying to assign a non-object value to a variable of type '" + base_type->get_path().get_file() + "'.";
                     OPCODE_BREAK;
                 }
+                #else
+                GDExtensionObjectPtr src_obj = GDE::Variant::get_object_ptr(*src);
                 #endif
 
-                bool valid = false;
-
-                if (src->get_type() != Variant::NIL && src->operator Object *() != nullptr) {
-                    Script* script_ptr = Ref<Script>(src->operator Object*()->get_script()).ptr();
-                    if (script_ptr) {
-                        while (script_ptr) {
-                            if (script_ptr == base_type) {
-                                valid = true;
-                                break;
-                            }
-                            script_ptr = script_ptr->get_base_script().ptr();
-                        }
-                    }
-                }
+                const bool valid = src_obj && _object_script_inherits(src_obj, *src, base_type);
 
                 if (valid) {
                     *dst = *src; // Valid cast, copy the source object
@@ -1797,20 +1960,28 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
             OPCODE(OPCODE_CONSTRUCT_VALIDATED) {
                 LOAD_INSTRUCTION_ARGS
-                CHECK_SPACE(2 + instr_arg_count);
+                CHECK_SPACE(3 + instr_arg_count);
                 ip += instr_arg_count;
 
                 const int argc = code_ptr[ip + 1];
                 const int constructor_idx = code_ptr[ip + 2];
                 OSCRIPT_ERR_BREAK(constructor_idx < 0 || constructor_idx >= constructors_count);
                 GDExtensionPtrConstructor constructor = constructors_ptr[constructor_idx];
+                const Variant::Type type = GDE::Variant::as_type(code_ptr[ip + 3]);
 
                 Variant **argptrs = instruction_args;
                 GET_INSTRUCTION_ARG(dst, argc);
 
-                constructor(dst, (const GDExtensionConstTypePtr*)argptrs);
+                // GDExtension's constructors build the raw value in place from raw arguments. The compiler only emits
+                // this for types with nothing to destroy, so constructing over the slot's current value is safe once
+                // the slot holds that type.
+                if (unlikely(GDE::VariantInternal::get_type(dst) != type)) {
+                    GDE::Variant::construct(type, *dst, nullptr, 0);
+                }
+                LOAD_PTRCALL_ARGS(ptr_args, argptrs, argc);
+                constructor(GDE::VariantInternal::get_opaque_pointer(dst), ptr_args);
 
-                ip += 3;
+                ip += 4;
             }
             DISPATCH_OPCODE;
 
@@ -1847,7 +2018,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 Variant::Type builtin_type = GDE::Variant::as_type(code_ptr[ip + 2]);
                 const int native_type_idx = code_ptr[ip + 3];
                 OSCRIPT_ERR_BREAK(native_type_idx < 0 || native_type_idx >= global_names_count);
-                const StringName native_type = global_names_ptr[native_type_idx];
+                const StringName &native_type = global_names_ptr[native_type_idx];
 
                 Array array;
                 array.set_typed(builtin_type, native_type, *script_type);
@@ -1902,13 +2073,13 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 Variant::Type key_builtin_type = GDE::Variant::as_type(code_ptr[ip + 2]);
                 const int key_native_type_idx = code_ptr[ip + 3];
                 OSCRIPT_ERR_BREAK(key_native_type_idx < 0 || key_native_type_idx >= global_names_count);
-                const StringName key_native_type = global_names_ptr[key_native_type_idx];
+                const StringName &key_native_type = global_names_ptr[key_native_type_idx];
 
                 GET_INSTRUCTION_ARG(value_script_type, argc * 2 + 2);
                 Variant::Type value_builtin_type = GDE::Variant::as_type(code_ptr[ip + 4]);
                 const int value_native_type_idx = code_ptr[ip + 5];
                 OSCRIPT_ERR_BREAK(value_native_type_idx < 0 || value_native_type_idx >= global_names_count);
-                const StringName value_native_type = global_names_ptr[value_native_type_idx];
+                const StringName &value_native_type = global_names_ptr[value_native_type_idx];
 
                 Dictionary dict;
                 dict.set_typed(key_builtin_type, key_native_type, *key_script_type, value_builtin_type, value_native_type, *value_script_type);
@@ -1960,8 +2131,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 					call_time = Time::get_singleton()->get_ticks_usec();
 				}
 				Variant::Type base_type = base->get_type();
-				Object* base_obj = base->get_validated_object();
-				StringName base_class = base_obj ? StringName(base_obj->get_class()) : StringName();
+				Object* base_obj = nullptr;
                 #endif
 
 				Variant temp_ret;
@@ -1974,12 +2144,15 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     #ifdef DEBUG_ENABLED
 					if (ret->get_type() == Variant::NIL) {
 						if (base_type == Variant::OBJECT) {
+							if (*methodname == CoreStringName(free_)) {
+								error_text = R"(Trying to get a return value of a method that returns "void")";
+								OPCODE_BREAK;
+							}
+							base_obj = base->get_validated_object();
 							if (base_obj) {
 							    MethodInfo minfo;
-                                bool has_method = GDE::ClassDB::get_method_info(base_class, *methodname, minfo, true);
-								// MethodBind *method = ClassDB::get_method(base_class, *methodname);
-							    // if (*methodname == CoreStringName(free_) || (method && !method->has_return())) {
-								if (*methodname == CoreStringName(free_) || (has_method && !MethodUtils::has_return_value(minfo))) {
+                                bool has_method = GDE::ClassDB::get_method_info(base_obj->get_class(), *methodname, minfo, true);
+								if (has_method && !MethodUtils::has_return_value(minfo)) {
 									error_text = R"(Trying to get a return value of a method that returns "void")";
 									OPCODE_BREAK;
 								}
@@ -1993,8 +2166,8 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 					if (!call_async && ret->get_type() == Variant::OBJECT) {
 						// Check if getting a function state without await.
 						bool was_freed = false;
-					    Object* obj = GDE::Variant::get_validated_object_with_check(*ret, was_freed);
-					    if (obj && obj->get_class() == OScriptFunctionState::get_class_static()) {
+					    GDExtensionObjectPtr obj = GDE::Variant::get_validated_object_ptr_with_check(*ret, was_freed);
+					    if (obj && _object_is_class(obj, OScriptFunctionState::get_class_static())) {
 							error_text = R"(Trying to call an async function without "await".)";
 							OPCODE_BREAK;
 						}
@@ -2006,14 +2179,15 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 #ifdef DEBUG_ENABLED
 				if (OScriptLanguage::get_singleton()->profiling) {
+					base_obj = (base_obj == nullptr) ? base->get_validated_object() : base_obj;
 					uint64_t t_taken = Time::get_singleton()->get_ticks_usec() - call_time;
 					if (OScriptLanguage::get_singleton()->profile_native_calls && _profile_count_as_native(base_obj, *methodname)) {
-						_profile_native_call(t_taken, *methodname, base_class);
+						_profile_native_call(t_taken, *methodname, base_obj->get_class());
 					}
 					function_call_time += t_taken;
 				}
 
-				if (err.error != GDEXTENSION_CALL_OK) {
+				if (unlikely(err.error != GDEXTENSION_CALL_OK)) {
 					String methodstr = *methodname;
 					String basestr = _get_var_type(base);
 					bool is_callable = false;
@@ -2071,13 +2245,13 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 				const int argc = code_ptr[ip + 1];
 				OSCRIPT_ERR_BREAK(argc < 0);
 				OSCRIPT_ERR_BREAK(code_ptr[ip + 2] < 0 || code_ptr[ip + 2] >= methods_count);
-				MethodBind *method = methods_ptr[code_ptr[ip + 2]];
+				const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2]];
 
 				GET_INSTRUCTION_ARG(base, argc);
 
                 #ifdef DEBUG_ENABLED
 				bool freed = false;
-				Object *base_obj = GDE::Variant::get_validated_object_with_check(*base, freed);
+				GDExtensionObjectPtr base_obj = GDE::Variant::get_validated_object_ptr_with_check(*base, freed);
 				if (freed) {
 					error_text = METHOD_CALL_ON_FREED_INSTANCE_ERROR(method);
 					OPCODE_BREAK;
@@ -2086,7 +2260,12 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 					OPCODE_BREAK;
 				}
                 #else
-				Object *base_obj = base->operator Object *();
+				GDExtensionObjectPtr base_obj = GDE::Variant::get_object_ptr(*base);
+				if (unlikely(!base_obj)) {
+					// The call by name this replaces reported this instead of crashing, so keep doing that in release.
+					error_text = METHOD_CALL_ON_NULL_VALUE_ERROR(method);
+					OPCODE_BREAK;
+				}
                 #endif
 
 				Variant **argptrs = instruction_args;
@@ -2098,25 +2277,25 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 				}
                 #endif
 
+				// Engine method binds are opaque to GDExtension, they can only be called through the interface.
 				Variant temp_ret;
                 GDExtensionCallError err;
+				GDE_INTERFACE(object_method_bind_call)(
+					method->bind, base_obj, reinterpret_cast<const GDExtensionConstVariantPtr*>(argptrs), argc, &temp_ret, &err);
 				if (call_ret) {
 					GET_INSTRUCTION_ARG(ret, argc + 1);
-					temp_ret = method->call(base_obj, (const GDExtensionConstVariantPtr*)argptrs, argc, err);
 					*ret = temp_ret;
-				} else {
-					temp_ret = method->call(base_obj, (const GDExtensionConstVariantPtr*)argptrs, argc, err);
 				}
 
                 #ifdef DEBUG_ENABLED
 				if (OScriptLanguage::get_singleton()->profiling && OScriptLanguage::get_singleton()->profile_native_calls) {
 					uint64_t t_taken = Time::get_singleton()->get_ticks_usec() - call_time;
-					_profile_native_call(t_taken, method->get_name(), method->get_instance_class());
+					_profile_native_call(t_taken, method->method.name, method->class_name);
 					function_call_time += t_taken;
 				}
 
 				if (err.error != GDEXTENSION_CALL_OK) {
-					String methodstr = method->get_name();
+					String methodstr = method->method.name;
 					String basestr = _get_var_type(base);
 
 					if (methodstr == "call") {
@@ -2196,7 +2375,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 ip += instr_arg_count;
 
                 OSCRIPT_ERR_BREAK(code_ptr[ip + 1] < 0 || code_ptr[ip + 1] >= methods_count);
-                MethodBind *method = methods_ptr[code_ptr[ip + 1]];
+                const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 1]];
 
                 int argc = code_ptr[ip + 2];
                 OSCRIPT_ERR_BREAK(argc < 0);
@@ -2212,24 +2391,24 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 }
                 #endif
 
-                // The MethodBind needs to be used via the GDE interface, not via "method->call".
+                // Engine method binds are opaque to GDExtension, they can only be called through the interface.
                 GDExtensionCallError err;
                 Variant tmp;
                 GDE_INTERFACE(object_method_bind_call)(
-                    method, nullptr, reinterpret_cast<const GDExtensionConstVariantPtr*>(argptrs), argc, &tmp, &err);
+                    method->bind, nullptr, reinterpret_cast<const GDExtensionConstVariantPtr*>(argptrs), argc, &tmp, &err);
 
                 *ret = tmp;
 
                 #ifdef DEBUG_ENABLED
                 if (OScriptLanguage::get_singleton()->profiling && OScriptLanguage::get_singleton()->profile_native_calls) {
                     uint64_t t_taken = Time::get_singleton()->get_ticks_usec() - call_time;
-                    _profile_native_call(t_taken, method->get_name(), method->get_instance_class());
+                    _profile_native_call(t_taken, method->method.name, method->class_name);
                     function_call_time += t_taken;
                 }
                 #endif
 
                 if (err.error != GDEXTENSION_CALL_OK) {
-                    error_text = get_call_error("static function '" + String(method->get_name()) + "' in type '" + String(method->get_instance_class()) + "'", argptrs, argc, *ret, err);
+                    error_text = get_call_error("static function '" + String(method->method.name) + "' in type '" + String(method->class_name) + "'", argptrs, argc, *ret, err);
                     OPCODE_BREAK;
                 }
 
@@ -2247,7 +2426,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 OSCRIPT_ERR_BREAK(argc < 0);
 
                 OSCRIPT_ERR_BREAK(code_ptr[ip + 2] < 0 || code_ptr[ip + 2] >= methods_count);
-                MethodBind *method = methods_ptr[code_ptr[ip + 2]];
+                const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2]];
 
                 Variant **argptrs = instruction_args;
 
@@ -2259,12 +2438,13 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 #endif
 
                 GET_INSTRUCTION_ARG(ret, argc);
-                method->ptrcall(nullptr, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), ret);
+                LOAD_PTRCALL_ARGS(ptr_args, argptrs, argc);
+                GDE_INTERFACE(object_method_bind_ptrcall)(method->bind, nullptr, ptr_args, _get_ptrcall_return(ret, method));
 
                 #ifdef DEBUG_ENABLED
                 if (OScriptLanguage::get_singleton()->profiling && OScriptLanguage::get_singleton()->profile_native_calls) {
                     uint64_t t_taken = Time::get_singleton()->get_ticks_usec() - call_time;
-                    _profile_native_call(t_taken, method->get_name(), method->get_instance_class());
+                    _profile_native_call(t_taken, method->method.name, method->class_name);
                     function_call_time += t_taken;
                 }
                 #endif
@@ -2283,7 +2463,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 OSCRIPT_ERR_BREAK(argc < 0);
 
                 OSCRIPT_ERR_BREAK(code_ptr[ip + 2] < 0 || code_ptr[ip + 2] >= methods_count);
-                MethodBind *method = methods_ptr[code_ptr[ip + 2]];
+                const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2]];
 
                 Variant **argptrs = instruction_args;
                 #ifdef DEBUG_ENABLED
@@ -2296,12 +2476,13 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_INSTRUCTION_ARG(ret, argc);
                 GDE::VariantInternal::initialize(ret, Variant::NIL);
 
-                method->ptrcall(nullptr, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), nullptr);
+                LOAD_PTRCALL_ARGS(ptr_args, argptrs, argc);
+                GDE_INTERFACE(object_method_bind_ptrcall)(method->bind, nullptr, ptr_args, nullptr);
 
                 #ifdef DEBUG_ENABLED
                 if (OScriptLanguage::get_singleton()->profiling && OScriptLanguage::get_singleton()->profile_native_calls) {
                     uint64_t t_taken = Time::get_singleton()->get_ticks_usec() - call_time;
-                    _profile_native_call(t_taken, method->get_name(), method->get_instance_class());
+                    _profile_native_call(t_taken, method->method.name, method->class_name);
                     function_call_time += t_taken;
                 }
                 #endif
@@ -2320,13 +2501,13 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 OSCRIPT_ERR_BREAK(argc < 0);
 
                 OSCRIPT_ERR_BREAK(code_ptr[ip + 2] < 0 || code_ptr[ip + 2] >= methods_count);
-                MethodBind *method = methods_ptr[code_ptr[ip + 2]];
+                const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2]];
 
                 GET_INSTRUCTION_ARG(base, argc);
 
                 #ifdef DEBUG_ENABLED
                 bool freed = false;
-                Object *base_obj = GDE::Variant::get_validated_object_with_check(*base, freed);
+                GDExtensionObjectPtr base_obj = GDE::Variant::get_validated_object_ptr_with_check(*base, freed);
                 if (freed) {
                     error_text = METHOD_CALL_ON_FREED_INSTANCE_ERROR(method);
                     OPCODE_BREAK;
@@ -2335,7 +2516,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     OPCODE_BREAK;
                 }
                 #else
-                Object *base_obj = *VariantInternal::get_object(base);
+                GDExtensionObjectPtr base_obj = GDE::Variant::get_object_ptr(*base);
                 #endif
 
                 Variant **argptrs = instruction_args;
@@ -2348,12 +2529,13 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 #endif
 
                 GET_INSTRUCTION_ARG(ret, argc + 1);
-                method->ptrcall(base_obj, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), ret);
+                LOAD_PTRCALL_ARGS(ptr_args, argptrs, argc);
+                GDE_INTERFACE(object_method_bind_ptrcall)(method->bind, base_obj, ptr_args, _get_ptrcall_return(ret, method));
 
                 #ifdef DEBUG_ENABLED
                 if (OScriptLanguage::get_singleton()->profiling && OScriptLanguage::get_singleton()->profile_native_calls) {
                     uint64_t t_taken = Time::get_singleton()->get_ticks_usec() - call_time;
-                    _profile_native_call(t_taken, method->get_name(), method->get_instance_class());
+                    _profile_native_call(t_taken, method->method.name, method->class_name);
                     function_call_time += t_taken;
                 }
                 #endif
@@ -2372,12 +2554,12 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 OSCRIPT_ERR_BREAK(argc < 0);
 
                 OSCRIPT_ERR_BREAK(code_ptr[ip + 2] < 0 || code_ptr[ip + 2] >= methods_count);
-                MethodBind *method = methods_ptr[code_ptr[ip + 2]];
+                const ClassMethodInfo* method = methods_ptr[code_ptr[ip + 2]];
 
                 GET_INSTRUCTION_ARG(base, argc);
                 #ifdef DEBUG_ENABLED
                 bool freed = false;
-                Object *base_obj = GDE::Variant::get_validated_object_with_check(*base, freed);
+                GDExtensionObjectPtr base_obj = GDE::Variant::get_validated_object_ptr_with_check(*base, freed);
                 if (freed) {
                     error_text = METHOD_CALL_ON_FREED_INSTANCE_ERROR(method);
                     OPCODE_BREAK;
@@ -2386,7 +2568,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     OPCODE_BREAK;
                 }
                 #else
-                Object *base_obj = *VariantInternal::get_object(base);
+                GDExtensionObjectPtr base_obj = GDE::Variant::get_object_ptr(*base);
                 #endif
                 Variant **argptrs = instruction_args;
 
@@ -2399,12 +2581,13 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 GET_INSTRUCTION_ARG(ret, argc + 1);
                 GDE::VariantInternal::initialize(ret, Variant::NIL);
-                method->ptrcall(base_obj, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), nullptr);
+                LOAD_PTRCALL_ARGS(ptr_args, argptrs, argc);
+                GDE_INTERFACE(object_method_bind_ptrcall)(method->bind, base_obj, ptr_args, nullptr);
 
                 #ifdef DEBUG_ENABLED
                 if (OScriptLanguage::get_singleton()->profiling && OScriptLanguage::get_singleton()->profile_native_calls) {
                     uint64_t t_taken = Time::get_singleton()->get_ticks_usec() - call_time;
-                    _profile_native_call(t_taken, method->get_name(), method->get_instance_class());
+                    _profile_native_call(t_taken, method->method.name, method->class_name);
                     function_call_time += t_taken;
                 }
                 #endif
@@ -2416,7 +2599,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
             OPCODE(OPCODE_CALL_BUILTIN_TYPE_VALIDATED) {
                 LOAD_INSTRUCTION_ARGS
 
-                CHECK_SPACE(3 + instr_arg_count);
+                CHECK_SPACE(4 + instr_arg_count);
 
                 ip += instr_arg_count;
 
@@ -2429,16 +2612,35 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GDExtensionPtrBuiltInMethod method = builtin_methods_ptr[code_ptr[ip + 2]];
                 Variant **argptrs = instruction_args;
 
-                GET_INSTRUCTION_ARG(ret, argc + 1);
-                method(base, reinterpret_cast<const GDExtensionConstTypePtr*>(argptrs), ret, argc);
+                // Like ptrcall, GDExtension's builtin methods take pointers to the raw values. The compiler only emits
+                // this for a base of the method's type and arguments of the exact parameter types.
+                void* base_ptr = GDE::VariantInternal::get_opaque_pointer(base);
+                OSCRIPT_ERR_BREAK(!base_ptr);
+                LOAD_PTRCALL_ARGS(ptr_args, argptrs, argc);
 
-                ip += 3;
+                // NIL: no return value, VARIANT_MAX: a Variant return written to the Variant itself, anything else:
+                // the raw value, written into a result slot of that type.
+                GET_INSTRUCTION_ARG(ret, argc + 1);
+                const int ret_type = code_ptr[ip + 3];
+                void* ret_ptr = nullptr;
+                if (ret_type == Variant::VARIANT_MAX) {
+                    ret_ptr = ret;
+                } else if (ret_type != Variant::NIL) {
+                    if (unlikely(GDE::VariantInternal::get_type(ret) != ret_type)) {
+                        GDE::Variant::construct(static_cast<Variant::Type>(ret_type), *ret, nullptr, 0);
+                    }
+                    ret_ptr = GDE::VariantInternal::get_opaque_pointer(ret);
+                }
+
+                method(base_ptr, ptr_args, ret_ptr, argc);
+
+                ip += 4;
             }
             DISPATCH_OPCODE;
 
             OPCODE(OPCODE_CALL_UTILITY) {
                 LOAD_INSTRUCTION_ARGS
-                CHECK_SPACE(3 + instr_arg_count);
+                CHECK_SPACE(4 + instr_arg_count);
 
                 ip += instr_arg_count;
 
@@ -2446,31 +2648,32 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 OSCRIPT_ERR_BREAK(argc < 0);
 
                 OSCRIPT_ERR_BREAK(code_ptr[ip + 2] < 0 || code_ptr[ip + 2] >= global_names_count);
-                StringName function = global_names_ptr[code_ptr[ip + 2]];
+                const StringName &function = global_names_ptr[code_ptr[ip + 2]];
 
                 const Variant** argptrs = const_cast<const Variant**>(instruction_args);
                 GET_INSTRUCTION_ARG(dst, argc);
 
-                // This opcode is vastly different from GDScript because we do not have a way to call into
-                // Variant::call_utility_function like the engine does, and if we use the function pointer
-                // then we're using the validated path.
-                //
-                // In this case, we use the non-validated path by constructing an expression, and then we
-                // evaluate it. This is very expensive due to the requirement of an alloc of a parser and
-                // the parsing and evaluation of the expression.
-                //
-                // This should be used sparingly, and is currently only used when the utility function
-                // requires the use of vararg arguments.
-                //
-                // todo: advocate for the non-validated Variant::call_utility_function method to be exposed
+                // GDExtension doesn't expose the engine's Variant::call_utility_function, so this checks and converts
+                // the arguments itself and makes a pointer call (see GDE::Variant::call_utility_function).
+                // The compiler resolved the function's ExtensionDB entry, or left -1 to look it up by name.
+                const int info_index = code_ptr[ip + 3];
+                OSCRIPT_ERR_BREAK(info_index >= utility_infos_count);
+                const FunctionInfo* info = info_index >= 0 ? utility_infos_ptr[info_index] : ExtensionDB::get_utility_function_info(function);
+
                 String reason;
                 GDExtensionCallError error;
-                if (!GDE::Variant::call_utility_function(function, *dst, argptrs, argc, error, reason)) {
-                    error_text = reason;
+                if (!GDE::Variant::call_utility_function(info, function, *dst, argptrs, argc, error, reason)) {
+                    #ifdef DEBUG_ENABLED
+                    if (!reason.is_empty()) {
+                        error_text = reason;
+                    } else {
+                        error_text = get_call_error(vformat(R"*(utility function "%s()")*", function), argptrs, argc, *dst, error);
+                    }
+                    #endif
                     OPCODE_BREAK;
                 }
 
-                ip += 3;
+                ip += 4;
             }
             DISPATCH_OPCODE;
 
@@ -2570,11 +2773,18 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     *dst = E->value->call(p_instance, (const Variant **)argptrs, argc, err);
                 } else if (os->native.ptr()) {
                     if (*methodname != OScriptLanguage::get_singleton()->strings._init) {
-                        MethodBind *mb = ClassDB::get_method(os->native->get_name(), *methodname);
-                        if (!mb) {
-                            err.error = GDEXTENSION_CALL_ERROR_INVALID_METHOD;
+                        // godot-cpp's ClassDB only knows the classes this extension registers, so engine methods are
+                        // looked up through ExtensionDB and called through the interface.
+                        if (const ClassMethodInfo* method = ExtensionDB::get_method(os->native->get_name(), *methodname)) {
+                            Variant temp_ret;
+                            GDE_INTERFACE(object_method_bind_call)(
+                                method->bind, p_instance->_owner->_owner, reinterpret_cast<const GDExtensionConstVariantPtr*>(argptrs), argc, &temp_ret, &err);
+                            *dst = temp_ret;
                         } else {
-                            *dst = mb->call(p_instance->_owner, reinterpret_cast<const GDExtensionConstVariantPtr*>(argptrs), argc, err);
+                            // Unlike elsewhere, this can't fall back to a call by name: that would dispatch through
+                            // the instance's script first, so e.g. super._ready() would call the script's own
+                            // _ready() again. Like GDScript, a native method without a bind is an invalid call.
+                            err.error = GDEXTENSION_CALL_ERROR_INVALID_METHOD;
                         }
                     } else {
                         err.error = GDEXTENSION_CALL_OK;
@@ -2879,7 +3089,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 Variant::Type builtin_type = GDE::Variant::as_type(code_ptr[ip + 3]);
                 int native_type_idx = code_ptr[ip + 4];
                 OSCRIPT_ERR_BREAK(native_type_idx < 0 || native_type_idx >= global_names_count);
-                const StringName native_type = global_names_ptr[native_type_idx];
+                const StringName &native_type = global_names_ptr[native_type_idx];
 
                 if (r->get_type() != Variant::ARRAY) {
                     #ifdef DEBUG_ENABLED
@@ -2917,13 +3127,13 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 				Variant::Type key_builtin_type = GDE::Variant::as_type(code_ptr[ip + 4]);
 				int key_native_type_idx = code_ptr[ip + 5];
 				OSCRIPT_ERR_BREAK(key_native_type_idx < 0 || key_native_type_idx >= global_names_count);
-				const StringName key_native_type = global_names_ptr[key_native_type_idx];
+				const StringName &key_native_type = global_names_ptr[key_native_type_idx];
 
 				GET_VARIANT_PTR(value_script_type, 2);
 				Variant::Type value_builtin_type = GDE::Variant::as_type(code_ptr[ip + 6]);
 				int value_native_type_idx = code_ptr[ip + 7];
 				OSCRIPT_ERR_BREAK(value_native_type_idx < 0 || value_native_type_idx >= global_names_count);
-				const StringName value_native_type = global_names_ptr[value_native_type_idx];
+				const StringName &value_native_type = global_names_ptr[value_native_type_idx];
 
 				if (r->get_type() != Variant::DICTIONARY) {
                     #ifdef DEBUG_ENABLED
@@ -2963,7 +3173,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(r, 0);
 
                 GET_VARIANT_PTR(type, 1);
-                OScriptNativeClass *nc = Object::cast_to<OScriptNativeClass>(type->operator Object *());
+                GET_NATIVE_CLASS_OPERAND(nc, type, 1);
                 OSCRIPT_ERR_BREAK(!nc);
 
                 if (r->get_type() != Variant::OBJECT && r->get_type() != Variant::NIL) {
@@ -2976,16 +3186,16 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 #ifdef DEBUG_ENABLED
                 bool freed = false;
-                Object *ret_obj = GDE::Variant::get_validated_object_with_check(*r, freed);
+                GDExtensionObjectPtr ret_obj = GDE::Variant::get_validated_object_ptr_with_check(*r, freed);
                 if (freed) {
                     error_text = "Trying to return a previously freed instance.";
                     OPCODE_BREAK;
                 }
                 #else
-                Object *ret_obj = r->operator Object *();
+                GDExtensionObjectPtr ret_obj = GDE::Variant::get_object_ptr(*r);
                 #endif // DEBUG_ENABLED
 
-                if (ret_obj && !ClassDB::is_parent_class(ret_obj->get_class(), nc->get_name())) {
+                if (ret_obj && !_object_is_class(ret_obj, nc->get_name())) {
                     #ifdef DEBUG_ENABLED
                     error_text = vformat(R"(Trying to return a value of type "%s" from a function whose return type is "%s".)",
                         _get_var_type(r), nc->get_name());
@@ -3005,7 +3215,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 GET_VARIANT_PTR(r, 0);
 
                 GET_VARIANT_PTR(type, 1);
-                Script *base_type = Object::cast_to<Script>(type->operator Object *());
+                GET_SCRIPT_OPERAND(base_type, type, 1);
                 OSCRIPT_ERR_BREAK(!base_type);
 
                 if (r->get_type() != Variant::OBJECT && r->get_type() != Variant::NIL) {
@@ -3018,41 +3228,21 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 #ifdef DEBUG_ENABLED
                 bool freed = false;
-                Object *ret_obj = GDE::Variant::get_validated_object_with_check(*r, freed);
+                GDExtensionObjectPtr ret_obj = GDE::Variant::get_validated_object_ptr_with_check(*r, freed);
                 if (freed) {
                     error_text = "Trying to return a previously freed instance.";
                     OPCODE_BREAK;
                 }
                 #else
-                Object *ret_obj = r->operator Object *();
+                GDExtensionObjectPtr ret_obj = GDE::Variant::get_object_ptr(*r);
                 #endif // DEBUG_ENABLED
 
-                if (ret_obj) {
-                    Script *ret_type = Ref<Script>(ret_obj->get_script()).ptr();
-                    if (!ret_type) {
-                        #ifdef DEBUG_ENABLED
-                        error_text = vformat(R"(Trying to return a value of type "%s" from a function whose return type is "%s".)",
-                                _get_var_type(r), OScript::debug_get_script_name(Ref<OScript>(base_type)));
-                        #endif // DEBUG_ENABLED
-                        OPCODE_BREAK;
-                    }
-
-                    bool valid = false;
-                    while (ret_type) {
-                        if (ret_type == base_type) {
-                            valid = true;
-                            break;
-                        }
-                        ret_type = ret_type->get_base_script().ptr();
-                    }
-
-                    if (!valid) {
-                        #ifdef DEBUG_ENABLED
-                        error_text = vformat(R"(Trying to return a value of type "%s" from a function whose return type is "%s".)",
-                            _get_var_type(r), OScript::debug_get_script_name(Ref<OScript>(base_type)));
-                        #endif // DEBUG_ENABLED
-                        OPCODE_BREAK;
-                    }
+                if (ret_obj && !_object_script_inherits(ret_obj, *r, base_type)) {
+                    #ifdef DEBUG_ENABLED
+                    error_text = vformat(R"(Trying to return a value of type "%s" from a function whose return type is "%s".)",
+                        _get_var_type(r), OScript::debug_get_script_name(Ref<OScript>(base_type)));
+                    #endif // DEBUG_ENABLED
+                    OPCODE_BREAK;
                 }
                 retvalue = *r;
 
@@ -3083,7 +3273,15 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     ip = jumpto;
                 } else {
                     GET_VARIANT_PTR(iterator, 2);
-                    *iterator = container->iter_get(*counter, valid);
+                    if (likely(iterator != container && iterator != counter)) {
+                        // Deviation from GDScript: written straight into the iterator, like OPCODE_GET_KEYED.
+                        GDE::VariantInternal::destroy(iterator);
+                        GDExtensionBool engine_valid = false;
+                        GDE_INTERFACE(variant_iter_get)(container, counter, iterator, &engine_valid);
+                        valid = engine_valid;
+                    } else {
+                        *iterator = container->iter_get(*counter, valid);
+                    }
                     #ifdef DEBUG_ENABLED
                     if (!valid) {
                         error_text = "Unable to obtain iterator object of type '" + Variant::get_type_name(container->get_type()) + "'.";
@@ -3331,7 +3529,15 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
                 if (!array->is_empty()) {
                     GET_VARIANT_PTR(iterator, 2);
-                    *iterator = array->get(0);
+                    if (likely(iterator != container)) {
+                        // Deviation from GDScript: godot-cpp's Array::get returns a copy that's then copied again into
+                        // the iterator. operator[] points at the element, which assign() copies once, without calling
+                        // into the engine when it has nothing to destroy. The iterator can't be the container, whose
+                        // array the element lives in.
+                        GDE::VariantInternal::assign(iterator, &(*static_cast<const Array*>(array))[0]);
+                    } else {
+                        *iterator = array->get(0);
+                    }
                     // Skip regular iterate.
                     ip += 5;
                 } else {
@@ -3379,12 +3585,12 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
             OPCODE(OPCODE_ITERATE_BEGIN_OBJECT) {
                 CHECK_SPACE(4);
 
-                GET_VARIANT_PTR(counter, 0);
+                GET_VARIANT_PTR(state, 0);
                 GET_VARIANT_PTR(container, 1);
 
                 #ifdef DEBUG_ENABLED
                 bool freed = false;
-                Object *obj = GDE::Variant::get_validated_object_with_check(*container, freed);
+                GDExtensionObjectPtr obj = GDE::Variant::get_validated_object_ptr_with_check(*container, freed);
                 if (freed) {
                     error_text = "Trying to iterate on a previously freed object.";
                     OPCODE_BREAK;
@@ -3394,27 +3600,24 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 }
                 #endif
 
-                *counter = Variant();
-                Array ref = { *counter };
-                Variant vref;
-                GDE::VariantInternal::initialize(&vref, Variant::ARRAY);
-                *VariantInternal::get_array(&vref) = ref;
-
-                const Variant *args[] = { &vref };
+                // The state slot holds the iterator's single-element Array, shared with ref. Assign rather than
+                // initialize in place, since the slot may still hold a previous loop's state.
+                Array ref = { Variant() };
+                *state = ref;
 
                 GDExtensionCallError err;
                 Variant has_next;
                 GDE_INTERFACE(variant_call)(
                     container,
                     CoreStringName(_iter_init)._native_ptr(),
-                    reinterpret_cast<const GDExtensionConstVariantPtr*>(args),
+                    reinterpret_cast<const GDExtensionConstVariantPtr*>(&state),
                     1,
                     &has_next,
                     &err);
 
                 #ifdef DEBUG_ENABLED
                 if (ref.size() != 1 || err.error != GDEXTENSION_CALL_OK) {
-                    error_text = vformat(R"(There was an error calling "_iter_next" on iterator object of type %s.)", *container);
+                    error_text = vformat(R"(There was an error calling "_iter_next" on iterator object of type "%s".)", OScript::debug_get_script_name(container->operator Object*()->get_script()));
                     OPCODE_BREAK;
                 }
                 #endif
@@ -3424,20 +3627,20 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     OSCRIPT_ERR_BREAK(jumpto < 0 || jumpto > code_size);
                     ip = jumpto;
                 } else {
-                    *counter = ref[0];
+                    Variant *state_ptr = &(ref[0]);
 
                     GET_VARIANT_PTR(iterator, 2);
                     GDE_INTERFACE(variant_call)(
                         container,
                         CoreStringName(_iter_get)._native_ptr(),
-                        reinterpret_cast<const GDExtensionConstVariantPtr*>(&counter),
+                        reinterpret_cast<const GDExtensionConstVariantPtr*>(&state_ptr),
                         1,
                         iterator,
                         &err);
 
                     #ifdef DEBUG_ENABLED
                     if (err.error != GDEXTENSION_CALL_OK) {
-                        error_text = vformat(R"(There was an error calling "_iter_get" on iterator object of type %s.)", *container);
+                        error_text = vformat(R"(There was an error calling "_iter_get" on iterator object of type "%s".)", OScript::debug_get_script_name(container->operator Object*()->get_script()));
                         OPCODE_BREAK;
                     }
                     #endif
@@ -3500,7 +3703,15 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     ip = jumpto;
                 } else {
                     GET_VARIANT_PTR(iterator, 2);
-                    *iterator = container->iter_get(*counter, valid);
+                    if (likely(iterator != container && iterator != counter)) {
+                        // Deviation from GDScript: written straight into the iterator, like OPCODE_GET_KEYED.
+                        GDE::VariantInternal::destroy(iterator);
+                        GDExtensionBool engine_valid = false;
+                        GDE_INTERFACE(variant_iter_get)(container, counter, iterator, &engine_valid);
+                        valid = engine_valid;
+                    } else {
+                        *iterator = container->iter_get(*counter, valid);
+                    }
 
                     #ifdef DEBUG_ENABLED
                     if (!valid) {
@@ -3722,7 +3933,12 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     ip = jumpto;
                 } else {
                     GET_VARIANT_PTR(iterator, 2);
-                    *iterator = array->get(*idx);
+                    if (likely(iterator != container)) {
+                        // Deviation from GDScript: see OPCODE_ITERATE_BEGIN_ARRAY.
+                        GDE::VariantInternal::assign(iterator, &(*array)[*idx]);
+                    } else {
+                        *iterator = array->get(*idx);
+                    }
                     ip += 5; // Loop again.
                 }
             }
@@ -3762,12 +3978,12 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
             OPCODE(OPCODE_ITERATE_OBJECT) {
                 CHECK_SPACE(4);
 
-                GET_VARIANT_PTR(counter, 0);
+                GET_VARIANT_PTR(state, 0);
                 GET_VARIANT_PTR(container, 1);
 
                 #ifdef DEBUG_ENABLED
                 bool freed = false;
-                Object *obj = GDE::Variant::get_validated_object_with_check(*container, freed);
+                GDExtensionObjectPtr obj = GDE::Variant::get_validated_object_ptr_with_check(*container, freed);
                 if (freed) {
                     error_text = "Trying to iterate on a previously freed object.";
                     OPCODE_BREAK;
@@ -3777,27 +3993,20 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 }
                 #endif
 
-                Array ref = { *counter };
-                Variant vref;
-                GDE::VariantInternal::initialize(&vref, Variant::ARRAY);
-                *VariantInternal::get_array(&vref) = ref;
-
-                const Variant *args[] = { &vref };
-
                 GDExtensionCallError ce;
 
                 Variant has_next;
                 GDE_INTERFACE(variant_call)(
                     container,
                     CoreStringName(_iter_next)._native_ptr(),
-                    reinterpret_cast<const GDExtensionConstVariantPtr*>(&args),
+                    reinterpret_cast<const GDExtensionConstVariantPtr*>(&state),
                     1,
                     &has_next,
                     &ce);
 
                 #ifdef DEBUG_ENABLED
-                if (ref.size() != 1 || ce.error != GDEXTENSION_CALL_OK) {
-                    error_text = vformat(R"(There was an error calling "_iter_next" on iterator object of type %s.)", *container);
+                if (VariantInternal::get_array(state)->size() != 1 || ce.error != GDEXTENSION_CALL_OK) {
+                    error_text = vformat(R"(There was an error calling "_iter_next" on iterator object of type "%s".)", OScript::debug_get_script_name(container->operator Object*()->get_script()));
                     OPCODE_BREAK;
                 }
                 #endif
@@ -3807,21 +4016,22 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                     OSCRIPT_ERR_BREAK(jumpto < 0 || jumpto > code_size);
                     ip = jumpto;
                 } else {
-                    *counter = ref[0];
+                    // For _iter_get(): get a pointer to the single element in the array.
+                    Variant *state_ptr = &((*VariantInternal::get_array(state))[0]);
 
                     GET_VARIANT_PTR(iterator, 2);
 
                     GDE_INTERFACE(variant_call)(
                         container,
                         CoreStringName(_iter_get)._native_ptr(),
-                        reinterpret_cast<const GDExtensionConstVariantPtr*>(&counter),
+                        reinterpret_cast<const GDExtensionConstVariantPtr*>(&state_ptr),
                         1,
                         iterator,
                         &ce);
 
                     #ifdef DEBUG_ENABLED
                     if (ce.error != GDEXTENSION_CALL_OK) {
-                        error_text = vformat(R"(There was an error calling "_iter_get" on iterator object of type %s.)", *container);
+                        error_text = vformat(R"(There was an error calling "_iter_get" on iterator object of type "%s".)", OScript::debug_get_script_name(container->operator Object*()->get_script()));
                         OPCODE_BREAK;
                     }
                     #endif
@@ -3962,7 +4172,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
             OPCODE(OPCODE_BREAKPOINT) {
                 #ifdef DEBUG_ENABLED
-                if (EngineDebugger::get_singleton()->is_active()) {
+                if (OScriptLanguage::get_singleton()->is_debugger_active()) {
                     OScriptLanguage::get_singleton()->debug_break("Breakpoint Statement", true);
                 }
                 #endif
@@ -3976,7 +4186,7 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
                 node = code_ptr[ip + 1];
                 ip += 2;
 
-                if (EngineDebugger::get_singleton()->is_active()) {
+                if (OScriptLanguage::get_singleton()->is_debugger_active()) {
                     bool do_break = false;
 
                     EngineDebugger* debugger = EngineDebugger::get_singleton();
@@ -4081,9 +4291,10 @@ Variant OScriptCompiledFunction::call(OScriptInstance* p_instance, const Variant
 
     OScriptLanguage::get_singleton()->exit_function();
 
-    // Free all stack addresses, since they are never copied.
+    // Free all stack addresses, since they are never copied. Most slots hold values the engine has nothing to free
+    // for (NIL, INT, ...), so this avoids calling into the engine for those.
     for (int i = 0; i < stack_size; i++) {
-        stack[i].~Variant();
+        GDE::VariantInternal::destroy(&stack[i]);
     }
 
     call_depth--;
