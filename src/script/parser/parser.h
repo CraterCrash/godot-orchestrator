@@ -324,6 +324,9 @@ private:
     //              26: == END ==
     //
 
+    // Resolves the alias visible from the current block, or null when the pin has none
+    ExpressionNode* build_alias(const Ref<OScriptNodePin>& p_source_pin);
+
     // Inlines expressions as possible, should be used for expression nodes or arguments
     ExpressionNode* resolve_input(const Ref<OScriptNodePin>& p_pin);
     // Use for statements that need a named variable
