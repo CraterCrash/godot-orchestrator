@@ -332,6 +332,9 @@ private:
     Ref<OScriptNodePin> get_split_root(const Ref<OScriptNodePin>& p_pin, Vector<String>& r_components);
     ExpressionNode* wrap_components(ExpressionNode* p_base, const Vector<String>& p_components);
 
+    // Resolves the alias visible from the current block, or null when the pin has none
+    ExpressionNode* build_alias(const Ref<OScriptNodePin>& p_source_pin);
+
     // Inlines expressions as possible, should be used for expression nodes or arguments
     ExpressionNode* resolve_input(const Ref<OScriptNodePin>& p_pin);
     // Use for statements that need a named variable

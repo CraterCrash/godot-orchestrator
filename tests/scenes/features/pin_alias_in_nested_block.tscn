@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://dk18a4nested1"]
+
+[ext_resource type="Script" uid="uid://c18a4alias1nb" path="res://scenes/features/pin_alias_in_nested_block.torch" id="1_alias"]
+
+[node name="PinAliasInNestedBlock" type="Node"]
+script = ExtResource("1_alias")
