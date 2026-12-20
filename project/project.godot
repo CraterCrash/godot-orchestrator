@@ -16,7 +16,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 config/name="Orchestrator GDExtension"
 run/main_scene="res://scenes/world_3d/world_3d.tscn"
-config/features=PackedStringArray("4.6", "Forward Plus")
+config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
 [doc_classes]
@@ -53,4 +53,4 @@ move_right={
 
 [orchestrator]
 
-settings/default_type="Node3D"
+editor/settings/default_type="Node3D"
