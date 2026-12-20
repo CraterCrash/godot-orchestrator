@@ -946,6 +946,30 @@ OScriptParser::ExpressionNode* OScriptParser::wrap_components(ExpressionNode* p_
     return expression;
 }
 
+OScriptParser::ExpressionNode* OScriptParser::build_alias(const Ref<OScriptNodePin>& p_source_pin) {
+    if (!current_suite) {
+        return nullptr;
+    }
+
+    // Aliases are block scoped, so one registered by an enclosing block is visible here
+    const String alias = current_suite->get_alias(p_source_pin);
+    if (alias.is_empty()) {
+        return nullptr;
+    }
+
+    // Check if an output pin explicitly wants a self reference
+    if (alias == "self") {
+        // A passthrough self resolves to the source node's term
+        NodeScope scope(*this, p_source_pin->get_owning_node()->get_id());
+        SelfNode* self = alloc_node<SelfNode>();
+        self->current_class = current_class;
+        return self;
+    }
+
+    // Use default identifier resolution
+    return build_identifier(alias);
+}
+
 OScriptParser::ExpressionNode* OScriptParser::resolve_input(const Ref<OScriptNodePin>& p_pin) {
     ERR_FAIL_COND_V(p_pin.is_null(), create_literal(Variant()));
     ERR_FAIL_COND_V(p_pin->is_execution(), create_literal(Variant()));
@@ -971,23 +995,8 @@ OScriptParser::ExpressionNode* OScriptParser::resolve_input(const Ref<OScriptNod
     const Ref<OScriptNode>& source_node = source_pin->get_owning_node();
 
     // Check object identity for passthroughs
-    if (current_suite) {
-        if (current_suite->has_alias(source_pin)) {
-            const String alias = current_suite->get_alias(source_pin);
-            if (!alias.is_empty()) {
-                // Check if an output pin explicitly wants a self reference
-                if (alias == "self") {
-                    // A passthrough self resolves to the source node's term
-                    NodeScope scope(*this, source_node->get_id());
-                    SelfNode* self = alloc_node<SelfNode>();
-                    self->current_class = current_class;
-                    return wrap_components(self, components);
-                }
-
-                // Use default identifier resolution
-                return wrap_components(build_identifier(alias), components);
-            }
-        }
+    if (ExpressionNode* alias = build_alias(source_pin)) {
+        return wrap_components(alias, components);
     }
 
     // For control flow nodes, return identifier to cached variable
@@ -1047,13 +1056,10 @@ StringName OScriptParser::get_term_name(const Ref<OScriptNodePin>& p_pin) {
     const Ref<OScriptNodePin> source_pin = get_split_root(connected_pin, components);
     const Ref<OScriptNode> source_node = source_pin->get_owning_node();
 
-    // Check for aliases
+    // Check for aliases, including those registered by enclosing blocks
     String root_name;
     if (current_suite) {
-        const uint64_t key = SuiteNode::create_alias_key(source_pin);
-        if (current_suite->aliases.has(key)) {
-            root_name = current_suite->aliases[key];
-        }
+        root_name = current_suite->get_alias(source_pin);
     }
 
     if (root_name.is_empty()) {
@@ -1111,11 +1117,8 @@ OScriptParser::ExpressionNode* OScriptParser::build_expression(const Ref<OScript
     const Ref<OScriptNodePin> source_pin = get_split_root(connected_pin, components);
     const Ref<OScriptNode> source_node = source_pin->get_owning_node();
 
-    if (current_suite) {
-        const uint64_t key = SuiteNode::create_alias_key(source_pin);
-        if (current_suite->aliases.has(key)) {
-            return wrap_components(build_identifier(current_suite->aliases[key]), components);
-        }
+    if (ExpressionNode* alias = build_alias(source_pin)) {
+        return wrap_components(alias, components);
     }
 
     // Check if local variable already exists for this network path
